@@ -18,6 +18,7 @@ function setMsg(id, texto, ok = false) {
 function renderLogin(aviso = '') {
   tarjeta(`
     <h1>Horas Extras Operadores</h1>
+    <p class="sub">Inicia sesión con tu correo @vidusa.com</p>
     <form id="f-login">
       <label>Correo <input type="email" id="l-correo" autocomplete="username" required placeholder="usuario@vidusa.com"></label>
       <label>Contraseña <input type="password" id="l-pass" autocomplete="current-password" required></label>
