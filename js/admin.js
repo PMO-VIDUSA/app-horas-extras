@@ -1,0 +1,209 @@
+// ---------- Pantallas de administración ----------
+const quitaAcentos = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const errMsg = (id, e) => { const p = document.getElementById(id); if (p) { p.className = 'msg err'; p.textContent = e.message || String(e); } };
+const okMsg = (id, t) => { const p = document.getElementById(id); if (p) { p.className = 'msg ok'; p.textContent = t; } };
+
+// ===== Operadores =====
+async function vistaOperadores(el) {
+  el.innerHTML = '<p class="cargando">Cargando…</p>';
+  let ops;
+  try { ops = await leerTodo(() => supabaseClient.from('operadores').select('*').order('no_empleado')); }
+  catch (e) { el.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; return; }
+  let buscar = '';
+
+  el.innerHTML = `
+    <div class="card">
+      <h2>Cargar personal desde Excel</h2>
+      <p class="hint">Columnas: <b>No. empleado</b>, <b>Nombre</b>, <b>Proveedor</b> (opcional: Vidusa, TMR o MAQRO). Los que ya existen se actualizan; los nuevos se agregan.
+        Al abrir cualquier semana en Captura, el personal activo se replica solo a los 7 días.</p>
+      <input type="file" id="o-file" accept=".xlsx,.xls,.csv">
+      <label class="chk"><input type="checkbox" id="o-desact"> Desactivar los que NO estén en el archivo</label>
+      <button class="primary" id="o-subir">Importar</button>
+      <p id="o-msg" class="msg"></p>
+    </div>
+    <div class="card">
+      <h2>Agregar uno</h2>
+      <form id="o-form" class="inline">
+        <input id="o-no" type="number" placeholder="No. empleado" required>
+        <input id="o-nom" placeholder="Nombre completo" required>
+        <select id="o-prov"><option value=""></option>${PROVEEDORES.map(p => `<option>${p}</option>`).join('')}</select>
+        <button class="primary">Agregar</button>
+      </form>
+    </div>
+    <div class="bar"><input id="o-buscar" type="search" placeholder="Buscar"><span class="info" id="o-info"></span></div>
+    <div class="tabla-wrap"><table class="grid" id="o-tabla"></table></div>`;
+  const $ = id => document.getElementById(id);
+
+  function pintar() {
+    const q = buscar.toLowerCase();
+    const vis = ops.filter(o => !q || String(o.no_empleado).includes(q) || o.nombre.toLowerCase().includes(q));
+    $('o-info').textContent = `${ops.filter(o => o.activo).length} activos de ${ops.length}`;
+    $('o-tabla').innerHTML = `<thead><tr><th>No.</th><th>Nombre</th><th>Proveedor</th><th>Activo</th></tr></thead><tbody>${
+      vis.map(o => `<tr data-no="${o.no_empleado}" class="${o.activo ? '' : 'inactivo'}">
+        <td class="num">${o.no_empleado}</td>
+        <td><input data-c="nombre" value="${esc(o.nombre)}"></td>
+        <td><select data-c="proveedor"><option value=""></option>${PROVEEDORES.map(p => `<option${o.proveedor === p ? ' selected' : ''}>${p}</option>`).join('')}</select></td>
+        <td><input type="checkbox" data-c="activo"${o.activo ? ' checked' : ''}></td></tr>`).join('')}</tbody>`;
+  }
+  pintar();
+  $('o-buscar').oninput = e => { buscar = e.target.value.trim(); pintar(); };
+  $('o-tabla').addEventListener('change', async e => {
+    const c = e.target.dataset.c; if (!c) return;
+    const no = Number(e.target.closest('tr').dataset.no);
+    const valor = c === 'activo' ? e.target.checked : (e.target.value.trim() || null);
+    if (c === 'nombre' && !valor) return pintar();
+    const { error } = await supabaseClient.from('operadores').update({ [c]: valor }).eq('no_empleado', no);
+    if (error) { toast(error.message, 'err'); return; }
+    ops.find(o => o.no_empleado === no)[c] = valor; pintar(); toast('Guardado');
+  });
+  $('o-form').onsubmit = async e => {
+    e.preventDefault();
+    const fila = { no_empleado: Number($('o-no').value), nombre: $('o-nom').value.trim().toUpperCase(), proveedor: $('o-prov').value || null, activo: true };
+    const { error } = await supabaseClient.from('operadores').upsert(fila, { onConflict: 'no_empleado' });
+    if (error) return toast(error.message, 'err');
+    toast('Operador agregado'); vistaOperadores(el);
+  };
+  $('o-subir').onclick = () => conBoton($('o-subir'), 'Importando…', async () => {
+    try {
+      const f = $('o-file').files[0]; if (!f) throw new Error('Elige un archivo.');
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+      const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      const mapa = new Map();
+      for (const r of filas) {
+        const k = Object.fromEntries(Object.entries(r).map(([a, b]) => [quitaAcentos(a).replace(/[.\s]+/g, ' ').trim(), b]));
+        const no = parseInt(k['no empleado'] ?? k['no  empleado'] ?? k['numero'] ?? k['no'] ?? '', 10);
+        const nombre = String(k['nombre'] ?? '').trim();
+        if (!no || !nombre) continue;
+        const p = String(k['proveedor'] ?? '').trim();
+        const prov = PROVEEDORES.find(x => x.toLowerCase() === p.toLowerCase()) || null;
+        mapa.set(no, { no_empleado: no, nombre, proveedor: prov, activo: true });
+      }
+      if (!mapa.size) throw new Error('No encontré filas válidas. Revisa los encabezados (No. empleado, Nombre).');
+      const lista = [...mapa.values()];
+      for (let i = 0; i < lista.length; i += 300) {
+        const { error } = await supabaseClient.from('operadores').upsert(lista.slice(i, i + 300), { onConflict: 'no_empleado' });
+        if (error) throw error;
+      }
+      let desact = 0;
+      if ($('o-desact').checked) {
+        const faltan = ops.filter(o => o.activo && !mapa.has(o.no_empleado)).map(o => o.no_empleado);
+        for (let i = 0; i < faltan.length; i += 200) {
+          const { error } = await supabaseClient.from('operadores').update({ activo: false }).in('no_empleado', faltan.slice(i, i + 200));
+          if (error) throw error;
+        }
+        desact = faltan.length;
+      }
+      toast(`Importados ${lista.length}${desact ? `, desactivados ${desact}` : ''}`); vistaOperadores(el);
+    } catch (e) { errMsg('o-msg', e); }
+  });
+}
+
+// ===== Semanas vidusa =====
+async function vistaSemanas(el) {
+  el.innerHTML = `
+    <div class="card">
+      <h2>Semana vidusa</h2>
+      <p class="hint">Pega filas con <b>fecha</b> y <b>semana</b> separadas por tabulador (copiar y pegar desde Excel). Formato de fecha d/m/aaaa o aaaa-mm-dd. Ejemplo:<br>
+      <code>7/5/2026&nbsp;&nbsp;2619</code></p>
+      <textarea id="s-txt" rows="10" placeholder="7/5/2026	2619"></textarea>
+      <button class="primary" id="s-btn">Guardar</button><p id="s-msg" class="msg"></p>
+    </div>
+    <div class="card"><h2>Semanas cargadas</h2><div id="s-lista" class="cargando">Cargando…</div></div>`;
+  const $ = id => document.getElementById(id);
+  async function lista() {
+    try {
+      const mapa = await cargarSemanas();
+      $('s-lista').className = '';
+      $('s-lista').innerHTML = [...mapa.entries()].reverse().map(([s, f]) =>
+        `<span class="chip">${esc(s)}: ${fmtCorta(f[0])} → ${fmtCorta(f[f.length - 1])} (${f.length})</span>`).join(' ') || 'Ninguna';
+    } catch (e) { $('s-lista').textContent = e.message; }
+  }
+  lista();
+  $('s-btn').onclick = () => conBoton($('s-btn'), 'Guardando…', async () => {
+    try {
+      const filas = new Map();
+      for (const linea of $('s-txt').value.split(/\r?\n/)) {
+        const m = linea.trim().split(/[\t;,]+|\s{2,}|\s(?=\S+$)/).filter(Boolean);
+        if (m.length < 2) continue;
+        let f = m[0].trim(), iso;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(f)) iso = f;
+        else { const p = f.split('/').map(Number); if (p.length !== 3 || p.some(isNaN)) continue; iso = `${p[2]}-${String(p[1]).padStart(2, '0')}-${String(p[0]).padStart(2, '0')}`; }
+        filas.set(iso, { fecha: iso, semana: m[1].trim() });
+      }
+      if (!filas.size) throw new Error('No encontré filas válidas.');
+      const { error } = await supabaseClient.from('semanas').upsert([...filas.values()], { onConflict: 'fecha' });
+      if (error) throw error;
+      okMsg('s-msg', `Guardadas ${filas.size} fechas.`); lista();
+    } catch (e) { errMsg('s-msg', e); }
+  });
+}
+
+// ===== Festivos =====
+async function vistaFestivos(el) {
+  el.innerHTML = `
+    <div class="card">
+      <h2>Días festivos</h2>
+      <p class="hint">La semana que contenga un festivo se descarga sin ese día en el CONCENTRADO y con la hoja HORAS DOBLES FESTIVO.</p>
+      <form id="f-form" class="inline"><input type="date" id="f-fecha" required><input id="f-nom" placeholder="Nombre (ej. Independencia)">
+        <button class="primary">Agregar</button></form>
+      <div id="f-lista" class="cargando">Cargando…</div>
+    </div>`;
+  const $ = id => document.getElementById(id);
+  async function lista() {
+    const { data, error } = await supabaseClient.from('festivos').select('*').order('fecha', { ascending: false });
+    if (error) { $('f-lista').textContent = error.message; return; }
+    $('f-lista').className = '';
+    $('f-lista').innerHTML = data.map(f => `<div class="item"><span>${fmtLarga(f.fecha)} — ${esc(f.nombre || '')}</span>
+      <button class="link" data-f="${f.fecha}">Quitar</button></div>`).join('') || 'Sin festivos.';
+    $('f-lista').querySelectorAll('button').forEach(b => b.onclick = async () => {
+      const { error: e2 } = await supabaseClient.from('festivos').delete().eq('fecha', b.dataset.f);
+      if (e2) toast(e2.message, 'err'); else lista();
+    });
+  }
+  lista();
+  $('f-form').onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await supabaseClient.from('festivos').upsert({ fecha: $('f-fecha').value, nombre: $('f-nom').value.trim() || null }, { onConflict: 'fecha' });
+    if (error) return toast(error.message, 'err');
+    $('f-form').reset(); lista();
+  };
+}
+
+// ===== Catálogos =====
+async function vistaCatalogos(el) {
+  el.innerHTML = `<div class="dos"><div class="card" id="k-fr"></div><div class="card" id="k-rs"></div></div>`;
+  async function bloque(cont, tabla, titulo) {
+    const { data, error } = await supabaseClient.from(tabla).select('nombre').order('nombre');
+    if (error) { cont.textContent = error.message; return; }
+    cont.innerHTML = `<h2>${titulo}</h2>
+      <form class="inline"><input placeholder="Nuevo" required><button class="primary">Agregar</button></form>
+      ${data.map(r => `<div class="item"><span>${esc(r.nombre)}</span><button class="link" data-n="${esc(r.nombre)}">Quitar</button></div>`).join('')}`;
+    cont.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      const v = e.target.querySelector('input').value.trim();
+      const { error: e2 } = await supabaseClient.from(tabla).upsert({ nombre: v }, { onConflict: 'nombre' });
+      if (e2) return toast(e2.message, 'err'); bloque(cont, tabla, titulo);
+    };
+    cont.querySelectorAll('button.link').forEach(b => b.onclick = async () => {
+      const { error: e2 } = await supabaseClient.from(tabla).delete().eq('nombre', b.dataset.n);
+      if (e2) toast(e2.message, 'err'); else bloque(cont, tabla, titulo);
+    });
+  }
+  bloque(document.getElementById('k-fr'), 'fraccionamientos', 'Fraccionamientos');
+  bloque(document.getElementById('k-rs'), 'residentes', 'Residentes');
+}
+
+// ===== Usuarios =====
+async function vistaUsuarios(el) {
+  el.innerHTML = '<p class="cargando">Cargando…</p>';
+  const { data, error } = await supabaseClient.from('profiles').select('id, correo, nombre, rol, created_at').order('created_at');
+  if (error) { el.innerHTML = `<p class="msg err">${esc(error.message)}</p>`; return; }
+  el.innerHTML = `<div class="card"><h2>Usuarios</h2><table class="grid"><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th></tr></thead><tbody>${
+    data.map(u => `<tr><td>${esc(u.nombre)}</td><td>${esc(u.correo)}</td>
+      <td><select data-id="${u.id}"${u.id === Auth.getSession().id ? ' disabled' : ''}>
+        ${['obra', 'admin'].map(r => `<option${u.rol === r ? ' selected' : ''}>${r}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`;
+  el.querySelectorAll('select').forEach(s => s.onchange = async () => {
+    const { error: e2 } = await supabaseClient.from('profiles').update({ rol: s.value }).eq('id', s.dataset.id);
+    toast(e2 ? e2.message : 'Rol actualizado', e2 ? 'err' : 'ok');
+  });
+}

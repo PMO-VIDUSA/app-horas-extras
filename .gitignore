@@ -1,0 +1,4 @@
+operadores_inicial.xlsx
+*.xlsx
+node_modules/
+.vercel/
