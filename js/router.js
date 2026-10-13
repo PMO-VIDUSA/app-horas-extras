@@ -44,6 +44,12 @@ function renderRegistro() {
     <form id="f-reg">
       <label>Nombre completo <input id="r-nombre" autocomplete="name" required></label>
       <label>Correo @vidusa.com <input type="email" id="r-correo" autocomplete="username" required></label>
+      <label>Puesto <select id="r-puesto" required>
+        <option value="">Elige tu puesto</option>
+        <option value="obra">Obra — captura las horas</option>
+        <option value="dh">DH — da de alta a la gente y descarga para pagos</option>
+        <option value="pmo">PMO — administra la app</option>
+      </select></label>
       <label>Contraseña (mín. 8) <input type="password" id="r-pass" minlength="8" autocomplete="new-password" required></label>
       <button class="primary" type="submit">Registrarme</button>
       <p id="r-msg" class="msg err"></p>
@@ -54,9 +60,11 @@ function renderRegistro() {
     e.preventDefault();
     const correo = document.getElementById('r-correo').value.trim();
     if (!/@vidusa\.com$/i.test(correo)) return setMsg('r-msg', 'Solo se permiten cuentas con correo @vidusa.com.');
+    const puesto = document.getElementById('r-puesto').value;
+    if (!puesto) return setMsg('r-msg', 'Elige tu puesto.');
     const btn = e.target.querySelector('button');
     const r = await conBoton(btn, 'Enviando…', () => Auth.registrar(
-      correo, document.getElementById('r-pass').value, document.getElementById('r-nombre').value.trim()));
+      correo, document.getElementById('r-pass').value, document.getElementById('r-nombre').value.trim(), puesto));
     if (!r.ok) return setMsg('r-msg', r.error);
     if (r.requiereConfirmacion) {
       tarjeta(`<h1>Revisa tu correo</h1><p>Te enviamos un link para confirmar tu cuenta (revisa también spam).</p>

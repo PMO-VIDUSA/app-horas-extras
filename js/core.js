@@ -37,10 +37,11 @@ const Auth = {
     if (!sesionActual) return { ok: false, error: 'No se encontró tu perfil. Contacta al Admin.' };
     return { ok: true, session: sesionActual };
   },
-  async registrar(correo, password, nombre) {
+  // puesto: obra | dh | pmo, lo elige quien se registra; el trigger manejar_nuevo_usuario lo valida.
+  async registrar(correo, password, nombre, puesto) {
     const { data, error } = await supabaseClient.auth.signUp({
       email: correo, password,
-      options: { data: { nombre }, emailRedirectTo: window.location.origin + window.location.pathname },
+      options: { data: { nombre, puesto }, emailRedirectTo: window.location.origin + window.location.pathname },
     });
     if (error) return { ok: false, error: traducirErrorAuth(error) };
     if (data.session) { await cargarPerfilEnCache(data.user.id); return { ok: true, session: sesionActual }; }

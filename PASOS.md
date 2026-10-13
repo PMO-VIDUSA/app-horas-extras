@@ -17,7 +17,7 @@ Subir esta carpeta (sin build). Es HTML/JS estático; `vercel.json` ya trae CSP 
 
 ## 4. Primer uso
 1. Registrarte en la app con tu correo @vidusa.com y confirmar.
-2. En Supabase SQL Editor: correr `supabase/roles_puestos.sql` (puestos Obra / DH / PMO) y luego
+2. En Supabase SQL Editor: correr `supabase/roles_puestos.sql` (puestos Obra / DH / PMO). Al registrarse cada quien elige su puesto; si hace falta corregirlo:
    `update public.profiles set rol = 'pmo' where correo = 'tu.correo@vidusa.com';`
    Desde ahí, los demás puestos se asignan en la pestaña **Usuarios** (solo PMO).
 3. Pestaña **Operadores** → importar `operadores_inicial.xlsx` (o tu Excel maestro).

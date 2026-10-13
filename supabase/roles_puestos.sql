@@ -5,7 +5,7 @@
 --   Obra : captura las horas y descarga el Excel.
 --   DH   : da de alta a la gente (Operadores) y descarga el Excel para pagos. No captura.
 --   PMO  : todo (como el admin de antes): captura, catálogos, semanas, festivos, usuarios y borrar.
--- El alta desde la app siempre crea 'obra'; DH y PMO los asigna un PMO en la pestaña Usuarios.
+-- Al crear su cuenta cada quien elige su puesto (obra/dh/pmo); un PMO lo puede cambiar después en Usuarios.
 -- ============================================================
 
 -- ---------- puesto en profiles ----------
@@ -65,3 +65,18 @@ end; $$;
 
 -- Verificación (solo lectura): cuántos hay de cada puesto
 -- select rol, count(*) from public.profiles group by rol;
+
+-- ---------- alta: el puesto lo elige quien se registra ----------
+-- Llega en raw_user_meta_data->>'puesto'; si falta o no es válido, queda 'obra'. Solo @vidusa.com.
+create or replace function public.manejar_nuevo_usuario()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare p text := lower(coalesce(new.raw_user_meta_data->>'puesto', ''));
+begin
+  if new.email !~* '@vidusa\.com$' then
+    raise exception 'Solo se permiten cuentas con correo @vidusa.com';
+  end if;
+  insert into public.profiles (id, correo, nombre, rol)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'nombre', new.email),
+          case when p in ('obra', 'dh', 'pmo') then p else 'obra' end);
+  return new;
+end; $$;
