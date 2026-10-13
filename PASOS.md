@@ -3,6 +3,8 @@
 ## 1. Supabase (proyecto nuevo)
 1. supabase.com → New project. Anota la URL y la *publishable key* (Project Settings → API).
 2. SQL Editor → correr en este orden: `supabase/schema.sql`, `supabase/seed_semanas.sql`, `supabase/seed_catalogos.sql`.
+   En un proyecto que ya existía, correr además `supabase/roles_puestos.sql` y `supabase/jornada_fin_de_semana.sql`
+   (jornada L-V 8.5 h, sábado 5.5 h, domingo todo extra).
 3. Pegar URL y key en `config.js`. Cambiar `TU-PROJECT-REF` en `vercel.json` (connect-src) por el mismo project ref.
 
 ## 2. Correos (login / registro / reset) — skill auth-supabase-resend

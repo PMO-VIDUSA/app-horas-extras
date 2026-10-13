@@ -79,9 +79,15 @@ create table if not exists public.registros (
 );
 create index if not exists registros_fecha_idx on public.registros (fecha);
 
--- Mismas formulas del Excel (la jornada normal es 8.5 h; extra = lo que pase de 8.5, nunca negativo).
+-- Mismas formulas del Excel. Jornada normal segun el dia: L-V 8.5 h, sabado 5.5 h, domingo 0 h (todo es extra);
+-- extra = lo que pase de la jornada, nunca negativo.
 --   manana: min(fin, 13:30) - max(inicio, 07:00)
 --   tarde : min(fin, 23:00) - max(inicio, 01:00)
+create or replace function public.jornada_normal(p_fecha date)
+returns numeric language sql immutable as $$
+  select case extract(isodow from p_fecha) when 6 then 5.5 when 7 then 0 else 8.5 end;
+$$;
+
 create or replace function public.calcular_horas()
 returns trigger language plpgsql as $$
 begin
@@ -97,7 +103,7 @@ begin
     end if;
     if new.hrs_man is not null or new.hrs_tar is not null then
       new.hrs_dia   := coalesce(new.hrs_man, 0) + coalesce(new.hrs_tar, 0);
-      new.hrs_extra := greatest(0, new.hrs_dia - 8.5);
+      new.hrs_extra := greatest(0, new.hrs_dia - public.jornada_normal(new.fecha));
     end if;
   else
     new.ini_man := null; new.fin_man := null; new.ini_tar := null; new.fin_tar := null;
