@@ -131,3 +131,9 @@ table.grid { border-collapse:separate; border-spacing:0; width:100%; }
   .top { padding:8px 16px; } .tab { height:36px; } .tab.on::after { bottom:0; }
   main { padding:16px; } .bar select,.bar input[type=search] { min-width:0; width:100%; }
 }
+
+/* ---- Leyenda de semana Vidusa (Operadores) ---- */
+.aviso-semana { display:flex; flex-wrap:wrap; gap:4px 18px; align-items:baseline; margin:0 0 16px; padding:14px 18px;
+  border:1px solid var(--lime); border-radius:10px; background:rgba(228,242,34,.06); color:var(--mist); }
+.aviso-semana b { color:var(--lime); font-size:18px; font-weight:590; }
+.aviso-semana .sub { flex-basis:100%; color:var(--fog); font-size:13px; }

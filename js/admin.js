@@ -6,12 +6,25 @@ const okMsg = (id, t) => { const p = document.getElementById(id); if (p) { p.cla
 // ===== Operadores =====
 async function vistaOperadores(el) {
   el.innerHTML = '<p class="cargando">Cargando…</p>';
-  let ops;
-  try { ops = await leerTodo(() => supabaseClient.from('operadores').select('*').order('no_empleado')); }
-  catch (e) { el.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; return; }
+  let ops, semanas;
+  try {
+    [ops, semanas] = await Promise.all([
+      leerTodo(() => supabaseClient.from('operadores').select('*').order('no_empleado')),
+      cargarSemanas(),
+    ]);
+  } catch (e) { el.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; return; }
   let buscar = '';
+  // Semana Vidusa (jueves a miércoles) en la que cae HOY: la carga de personal de esta semana va a esa semana.
+  const hoy = hoyIso();
+  const semHoy = [...semanas].find(([, f]) => f.includes(hoy));
+  const leyenda = semHoy
+    ? `<div class="aviso-semana"><span>Semana Vidusa <b>${esc(semHoy[0].slice(-2))}</b> (${esc(semHoy[0])})</span>
+         <span>Hoy ${fmtLarga(hoy)} · del ${diaSemana(semHoy[1][0])} ${fmtLarga(semHoy[1][0])} al ${diaSemana(semHoy[1].at(-1))} ${fmtLarga(semHoy[1].at(-1))}</span>
+         <span class="sub">El personal que cargues o agregues ahora corresponde a esta semana.</span></div>`
+    : `<p class="msg err">Hoy (${fmtLarga(hoy)}) no está en ninguna semana Vidusa cargada. Un PMO debe agregarla en la pestaña Semanas.</p>`;
 
   el.innerHTML = `
+    ${leyenda}
     <div class="card">
       <h2>Cargar personal desde Excel</h2>
       <p class="hint">Columnas: <b>No. empleado</b> (o <b>clave_empleado</b>), <b>Nombre</b> (o la columna de junto al número) y <b>Proveedor</b> (opcional: Vidusa, TMR o MAQRO). Las demás se ignoran. Los que ya existen se actualizan; los nuevos se agregan.
@@ -23,6 +36,7 @@ async function vistaOperadores(el) {
     </div>
     <div class="card">
       <h2>Agregar uno</h2>
+      <p class="hint">¿Falta alguien en la semana ${semHoy ? esc(semHoy[0].slice(-2)) : ''}? Agrégalo aquí sin volver a subir el Excel.</p>
       <form id="o-form" class="inline">
         <input id="o-no" type="number" placeholder="No. empleado" required>
         <input id="o-nom" placeholder="Nombre completo" required>
