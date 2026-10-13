@@ -16,7 +16,7 @@ async function vistaCaptura(el) {
       leerTodo(() => supabaseClient.from('festivos').select('fecha, nombre')),
     ]);
   } catch (e) { el.innerHTML = `<p class="msg err">No se pudo cargar: ${esc(e.message)}</p>`; return; }
-  if (!mapa.size) { el.innerHTML = '<p class="msg err">No hay semanas cargadas. El admin debe correr seed_semanas.sql o pegarlas en la pestaña Semanas.</p>'; return; }
+  if (!mapa.size) { el.innerHTML = '<p class="msg err">No hay semanas cargadas. Un PMO debe cargarlas en la pestaña Semanas.</p>'; return; }
 
   const fest = new Map(festivos.map(f => [f.fecha, f.nombre]));
   const st = { semana: semanaDeHoy(mapa), fecha: '', filas: [], buscar: '', soloPend: false };

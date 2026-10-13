@@ -198,12 +198,13 @@ async function vistaUsuarios(el) {
   el.innerHTML = '<p class="cargando">Cargando…</p>';
   const { data, error } = await supabaseClient.from('profiles').select('id, correo, nombre, rol, created_at').order('created_at');
   if (error) { el.innerHTML = `<p class="msg err">${esc(error.message)}</p>`; return; }
-  el.innerHTML = `<div class="card"><h2>Usuarios</h2><table class="grid"><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th></tr></thead><tbody>${
+  el.innerHTML = `<div class="card"><h2>Usuarios</h2><table class="grid"><thead><tr><th>Nombre</th><th>Correo</th><th>Puesto</th></tr></thead><tbody>${
     data.map(u => `<tr><td>${esc(u.nombre)}</td><td>${esc(u.correo)}</td>
       <td><select data-id="${u.id}"${u.id === Auth.getSession().id ? ' disabled' : ''}>
-        ${['obra', 'admin'].map(r => `<option${u.rol === r ? ' selected' : ''}>${r}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`;
+        ${Object.entries(PUESTOS).map(([r, t]) => `<option value="${r}"${u.rol === r ? ' selected' : ''}>${t}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>
+    <p class="sub">Obra: captura y descarga · DH: da de alta a la gente y descarga para pagos · PMO: todo.</p></div>`;
   el.querySelectorAll('select').forEach(s => s.onchange = async () => {
     const { error: e2 } = await supabaseClient.from('profiles').update({ rol: s.value }).eq('id', s.dataset.id);
-    toast(e2 ? e2.message : 'Rol actualizado', e2 ? 'err' : 'ok');
+    toast(e2 ? e2.message : 'Puesto actualizado', e2 ? 'err' : 'ok');
   });
 }

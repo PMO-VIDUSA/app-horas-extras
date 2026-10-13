@@ -108,28 +108,38 @@ function renderNuevaPassword() {
 }
 
 // ---------- Shell de la app ----------
+// Puestos: Obra captura y descarga; DH da de alta a la gente y descarga para pagos; PMO todo.
+// La base (supabase/roles_puestos.sql) aplica las mismas reglas: esto solo decide qué pestañas se ven.
+const PUESTOS = { obra: 'Obra', dh: 'DH', pmo: 'PMO' };
 const VISTAS = {
-  captura:   { titulo: 'Captura',       fn: vistaCaptura },
-  descarga:  { titulo: 'Descargar',     fn: vistaDescarga },
-  operadores:{ titulo: 'Operadores',    fn: vistaOperadores, admin: true },
-  semanas:   { titulo: 'Semanas',       fn: vistaSemanas, admin: true },
-  festivos:  { titulo: 'Festivos',      fn: vistaFestivos, admin: true },
-  catalogos: { titulo: 'Catálogos',     fn: vistaCatalogos, admin: true },
-  usuarios:  { titulo: 'Usuarios',      fn: vistaUsuarios, admin: true },
+  captura:   { titulo: 'Captura',    fn: vistaCaptura,    roles: ['obra', 'pmo'] },
+  descarga:  { titulo: 'Descargar',  fn: vistaDescarga,   roles: ['obra', 'dh', 'pmo'] },
+  operadores:{ titulo: 'Operadores', fn: vistaOperadores, roles: ['dh', 'pmo'] },
+  semanas:   { titulo: 'Semanas',    fn: vistaSemanas,    roles: ['pmo'] },
+  festivos:  { titulo: 'Festivos',   fn: vistaFestivos,   roles: ['pmo'] },
+  catalogos: { titulo: 'Catálogos',  fn: vistaCatalogos,  roles: ['pmo'] },
+  usuarios:  { titulo: 'Usuarios',   fn: vistaUsuarios,   roles: ['pmo'] },
 };
 let vistaActual = 'captura';
 
 function renderApp(vista) {
   const s = Auth.getSession(); if (!s) return renderLogin();
   if (vista) vistaActual = vista;
-  if (VISTAS[vistaActual]?.admin && s.rol !== 'admin') vistaActual = 'captura';
-  const tabs = Object.entries(VISTAS).filter(([, v]) => !v.admin || s.rol === 'admin')
-    .map(([k, v]) => `<button class="tab${k === vistaActual ? ' on' : ''}" data-v="${k}">${v.titulo}</button>`).join('');
+  const permitidas = Object.keys(VISTAS).filter(k => VISTAS[k].roles.includes(s.rol));
+  if (!permitidas.length) {   // puesto viejo/desconocido (p. ej. 'admin' antes de correr roles_puestos.sql)
+    tarjeta(`<h1>Sin acceso</h1><p>Tu cuenta no tiene un puesto válido (${esc(s.rol)}). Pide a un PMO que te asigne Obra, DH o PMO.</p>
+      <p class="links"><a href="#" id="a-out">Salir</a></p>`);
+    document.getElementById('a-out').onclick = async e => { e.preventDefault(); await Auth.logout(); renderLogin(); };
+    return;
+  }
+  if (!permitidas.includes(vistaActual)) vistaActual = permitidas[0];   // DH arranca en Descargar
+  const tabs = permitidas
+    .map(k => `<button class="tab${k === vistaActual ? ' on' : ''}" data-v="${k}">${VISTAS[k].titulo}</button>`).join('');
   $app().innerHTML = `
     <header class="top">
       <strong>Horas Extras Operadores</strong>
       <nav>${tabs}</nav>
-      <span class="who">${esc(s.nombre || s.correo)} · ${esc(s.rol)} <button id="b-out" class="link">Salir</button></span>
+      <span class="who">${esc(s.nombre || s.correo)} · ${esc(PUESTOS[s.rol] || s.rol)} <button id="b-out" class="link">Salir</button></span>
     </header>
     <main id="main"></main>`;
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => renderApp(b.dataset.v));
