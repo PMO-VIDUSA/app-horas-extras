@@ -1,43 +1,49 @@
 // ---------- Descarga del Excel por semana ----------
 // Replica la logica de CONCENTRADO_OPERADORES.py (+ version DIA FESTIVO).
-const LIMITE_HRS = 8.5;
+// El festivo lo elige DH al descargar (casillas por dia; vienen marcados los que un PMO ya dio de alta en Festivos).
 
 async function vistaDescarga(el) {
   el.innerHTML = '<p class="cargando">Cargando…</p>';
-  let mapa;
-  try { mapa = await cargarSemanas(); } catch (e) { el.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; return; }
+  let mapa, festCat;
+  try {
+    [mapa, festCat] = await Promise.all([cargarSemanas(),
+      leerTodo(() => supabaseClient.from('festivos').select('fecha, nombre'))]);
+  } catch (e) { el.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; return; }
+  const festNombre = new Map(festCat.map(f => [f.fecha, f.nombre || 'Festivo']));
   const sel = semanaDeHoy(mapa);
   el.innerHTML = `
     <div class="card">
       <h2>Descargar semana</h2>
       <label>Semana <select id="d-sem">${opcionesSemana(mapa, sel)}</select></label>
       <p class="hint" id="d-hint"></p>
+      <fieldset class="festivos-sel"><legend>¿Hay día festivo esta semana?</legend><div id="d-fest"></div>
+        <p class="hint">Marca el día festivo. Ese día sale aparte: jornada normal del día y horas extra del festivo.</p></fieldset>
       <button class="primary" id="d-btn">Descargar Excel</button>
       <p id="d-msg" class="msg"></p>
     </div>`;
   const $ = id => document.getElementById(id);
   const hint = () => {
     const f = mapa.get($('d-sem').value);
-    $('d-hint').textContent = `Incluye del ${fmtLarga(f[0])} al ${fmtLarga(f[f.length - 1])} (${f.length} días). Si la semana contiene un festivo marcado por el admin, se agrega la hoja HORAS DOBLES FESTIVO.`;
+    $('d-hint').textContent = `Incluye del ${fmtLarga(f[0])} al ${fmtLarga(f[f.length - 1])} (${f.length} días).`;
+    $('d-fest').innerHTML = f.map(d => `<label class="chk"><input type="checkbox" value="${d}"${festNombre.has(d) ? ' checked' : ''}>
+      ${diaSemana(d)} ${fmtCorta(d)}${festNombre.has(d) ? ` · ${esc(festNombre.get(d))}` : ''}</label>`).join('');
   };
   $('d-sem').onchange = hint; hint();
   $('d-btn').onclick = () => conBoton($('d-btn'), 'Generando…', async () => {
     try {
       const sem = $('d-sem').value;
-      const info = await generarExcelSemana(sem, mapa.get(sem));
+      const elegidos = [...$('d-fest').querySelectorAll('input:checked')].map(c => c.value);
+      const info = await generarExcelSemana(sem, mapa.get(sem), elegidos);
       $('d-msg').className = 'msg ok';
       $('d-msg').textContent = `Listo: ${info.empleados} operadores, ${info.extras.toFixed(2)} horas extras${info.festivos.length ? ' (festivo: ' + info.festivos.map(fmtLarga).join(', ') + ')' : ''}.`;
     } catch (e) { $('d-msg').className = 'msg err'; $('d-msg').textContent = 'Error: ' + e.message; }
   });
 }
 
-async function generarExcelSemana(semana, fechas) {
-  const [regs, fests] = await Promise.all([
-    leerTodo(() => supabaseClient.from('registros').select('*, operadores(nombre)').in('fecha', fechas).order('no_empleado')),
-    leerTodo(() => supabaseClient.from('festivos').select('fecha').in('fecha', fechas)),
-  ]);
+async function generarExcelSemana(semana, fechas, festivosElegidos = []) {
+  const regs = await leerTodo(() => supabaseClient.from('registros').select('*, operadores(nombre)').in('fecha', fechas).order('no_empleado'));
   if (!regs.some(r => r.asistencia)) throw new Error('Esa semana todavía no tiene captura.');
-  const festivos = fests.map(f => f.fecha).sort();
+  const festivos = festivosElegidos.filter(f => fechas.includes(f)).sort();
   const esFest = new Set(festivos);
 
   const norm = regs.filter(r => !esFest.has(r.fecha));
@@ -64,14 +70,16 @@ async function generarExcelSemana(semana, fechas) {
     });
   }
 
-  // ---- HORAS DOBLES FESTIVO ----
+  // ---- DIA FESTIVO: lo trabajado se separa en jornada normal del dia y horas extra del festivo ----
+  // p. ej. 16-sep (miercoles), 10.5 h trabajadas -> 8.5 de jornada + 2 extra. Sabado: jornada 5.5; domingo: todo extra.
   const festRows = [];
   for (const fd of festivos) {
+    const jornada = jornadaNormal(fd);
     for (const r of regs.filter(x => x.fecha === fd && activo(x))) {
-      const ex = Number(r.hrs_extra || 0);
+      const trab = Number(r.hrs_dia || 0);
       festRows.push({
         fecha: fmtLarga(fd), no: r.no_empleado, nombre: r.operadores?.nombre || '', fracc: r.fraccionamientos || '',
-        trab: Number(r.hrs_dia || 0), total: ex, dobles: Math.min(ex, LIMITE_HRS), extraDobles: Math.max(0, ex - LIMITE_HRS),
+        trab, jornada: Math.min(trab, jornada), extra: Math.max(0, trab - jornada),
       });
     }
   }
@@ -152,24 +160,23 @@ async function escribirLibro(semana, concentrado, festRows, vac, hayFestivo) {
 
   // HORAS DOBLES FESTIVO
   if (hayFestivo) {
-    const wf = hoja(wb, 'HORAS DOBLES FESTIVO',
-      ['Fecha', 'No. empleado', 'Nombre', 'Fraccionamientos', 'Total Horas Extras', 'Horas Dobles', 'Horas Extra Dobles', 'Horas trabajadas (ref.)'],
-      [15, 15, 35, 25, 22, 22, 22, 22], COL.festHdr);
+    const wf = hoja(wb, 'DIA FESTIVO',
+      ['Fecha', 'No. empleado', 'Nombre', 'Fraccionamientos', 'Horas trabajadas', 'Horas jornada normal (festivo)', 'Horas extra (festivo)'],
+      [15, 15, 35, 25, 20, 26, 22], COL.festHdr);
     festRows.forEach((f, i) => {
-      const row = wf.addRow([f.fecha, f.no, f.nombre, f.fracc, r2(f.total), r2(f.dobles), r2(f.extraDobles), r2(f.trab)]);
+      const row = wf.addRow([f.fecha, f.no, f.nombre, f.fracc, r2(f.trab), r2(f.jornada), r2(f.extra)]);
       const bg = (i + 2) % 2 !== 0 ? COL.odd : COL.even;
       estiloCelda(row.getCell(1), { al: aC, bg }); estiloCelda(row.getCell(2), { al: aC, bg });
       estiloCelda(row.getCell(3), { bg }); estiloCelda(row.getCell(4), { bg });
       estiloCelda(row.getCell(5), { al: aC, fmt: '0.00', bg: COL.sub, bold: true, color: 'FFFFFF' });
       estiloCelda(row.getCell(6), { al: aC, fmt: '0.00', bg: COL.dobles, bold: true, color: '7B2D00' });
-      estiloCelda(row.getCell(7), f.extraDobles > 0
+      estiloCelda(row.getCell(7), f.extra > 0
         ? { al: aC, fmt: '0.00', bg: COL.extraDbl, bold: true, color: 'C00000' } : { al: aC, fmt: '0.00', bg });
-      estiloCelda(row.getCell(8), { al: aC, fmt: '0.00', bg });
     });
     const nF = festRows.length + 1;
-    filaTotales(wf, nF, 8, [[3, 'TOTALES'], [5, { formula: `SUM(E2:E${nF})` }, '0.00'], [6, { formula: `SUM(F2:F${nF})` }, '0.00'],
+    filaTotales(wf, nF, 7, [[3, 'TOTALES'], [5, { formula: `SUM(E2:E${nF})` }, '0.00'], [6, { formula: `SUM(F2:F${nF})` }, '0.00'],
       [7, { formula: `SUM(G2:G${nF})` }, '0.00']], COL.festHdr);
-    wf.autoFilter = `A1:H${nF}`;
+    wf.autoFilter = `A1:G${nF}`;
   }
 
   // OPERADORES CON VACACIONES

@@ -137,3 +137,9 @@ table.grid { border-collapse:separate; border-spacing:0; width:100%; }
   border:1px solid var(--lime); border-radius:10px; background:rgba(228,242,34,.06); color:var(--mist); }
 .aviso-semana b { color:var(--lime); font-size:18px; font-weight:590; }
 .aviso-semana .sub { flex-basis:100%; color:var(--fog); font-size:13px; }
+
+/* ---- Descargar: dias festivos de la semana ---- */
+.festivos-sel { border:1px solid var(--graphite); border-radius:8px; padding:10px 14px 4px; margin:4px 0 14px; }
+.festivos-sel legend { color:var(--paper); font-weight:510; padding:0 6px; }
+#d-fest { display:flex; flex-wrap:wrap; gap:6px 16px; }
+#d-fest .chk { display:inline-flex; }

@@ -170,7 +170,7 @@ async function vistaFestivos(el) {
   el.innerHTML = `
     <div class="card">
       <h2>Días festivos</h2>
-      <p class="hint">La semana que contenga un festivo se descarga sin ese día en el CONCENTRADO y con la hoja HORAS DOBLES FESTIVO.</p>
+      <p class="hint">Los festivos que agregues aquí aparecen ya marcados al descargar la semana (DH también puede marcarlos ahí). Ese día sale aparte del CONCENTRADO, en la hoja DIA FESTIVO: jornada normal + horas extra.</p>
       <form id="f-form" class="inline"><input type="date" id="f-fecha" required><input id="f-nom" placeholder="Nombre (ej. Independencia)">
         <button class="primary">Agregar</button></form>
       <div id="f-lista" class="cargando">Cargando…</div>

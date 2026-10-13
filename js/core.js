@@ -81,6 +81,8 @@ function fmtCorta(iso) { const d = fechaObj(iso); return `${String(d.getDate()).
 function fmtLarga(iso) { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
 function diaSemana(iso) { return DIAS[fechaObj(iso).getDay()]; }
 function hoyIso() { return isoDe(new Date()); }
+// Jornada normal del dia (igual que public.jornada_normal en la base): L-V 8.5 h, sabado 5.5 h, domingo 0 h.
+function jornadaNormal(iso) { const d = fechaObj(iso).getDay(); return d === 6 ? 5.5 : d === 0 ? 0 : 8.5; }
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 
 // Lee todas las filas de una consulta (PostgREST corta en 1000).
