@@ -14,7 +14,7 @@ async function vistaOperadores(el) {
   el.innerHTML = `
     <div class="card">
       <h2>Cargar personal desde Excel</h2>
-      <p class="hint">Columnas: <b>No. empleado</b>, <b>Nombre</b>, <b>Proveedor</b> (opcional: Vidusa, TMR o MAQRO). Los que ya existen se actualizan; los nuevos se agregan.
+      <p class="hint">Columnas: <b>No. empleado</b> (o <b>clave_empleado</b>), <b>Nombre</b> (o la columna de junto al número) y <b>Proveedor</b> (opcional: Vidusa, TMR o MAQRO). Las demás se ignoran. Los que ya existen se actualizan; los nuevos se agregan.
         Al abrir cualquier semana en Captura, el personal activo se replica solo a los 7 días.</p>
       <input type="file" id="o-file" accept=".xlsx,.xls,.csv">
       <label class="chk"><input type="checkbox" id="o-desact"> Desactivar los que NO estén en el archivo</label>
@@ -67,18 +67,31 @@ async function vistaOperadores(el) {
     try {
       const f = $('o-file').files[0]; if (!f) throw new Error('Elige un archivo.');
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-      const filas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      // Se lee como tabla (filas x columnas) para aceptar el Excel tal como sale de nómina:
+      // número en «No. empleado» o «clave_empleado»; nombre en «Nombre» o, si esa columna no tiene encabezado,
+      // en la columna de junto al número. Las demás columnas (depto, categoría…) se ignoran.
+      const tabla = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+      const norm = h => quitaAcentos(h).replace(/[._\s]+/g, ' ').trim();
+      const NUM = ['no empleado', 'clave empleado', 'numero empleado', 'numero de empleado', 'num empleado', 'no', 'numero', 'clave'];
+      const NOM = ['nombre', 'nombre completo', 'colaborador', 'empleado', 'nombre del empleado'];
+      const iHdr = tabla.findIndex(f => f.some(c => NUM.includes(norm(c))));
+      if (iHdr < 0) throw new Error('No encontré la columna del número de empleado (No. empleado o clave_empleado).');
+      const hdr = tabla[iHdr].map(norm);
+      const iNo = hdr.findIndex(h => NUM.includes(h));
+      let iNom = hdr.findIndex(h => NOM.includes(h));
+      if (iNom < 0 && hdr[iNo + 1] === '') iNom = iNo + 1;   // nombre sin encabezado, junto al número
+      if (iNom < 0) throw new Error('No encontré la columna del nombre (Nombre, o la columna de junto al número).');
+      const iProv = hdr.findIndex(h => h === 'proveedor');
       const mapa = new Map();
-      for (const r of filas) {
-        const k = Object.fromEntries(Object.entries(r).map(([a, b]) => [quitaAcentos(a).replace(/[.\s]+/g, ' ').trim(), b]));
-        const no = parseInt(k['no empleado'] ?? k['no  empleado'] ?? k['numero'] ?? k['no'] ?? '', 10);
-        const nombre = String(k['nombre'] ?? '').trim();
+      for (const f of tabla.slice(iHdr + 1)) {
+        const no = parseInt(String(f[iNo] ?? '').trim(), 10);
+        const nombre = String(f[iNom] ?? '').trim();
         if (!no || !nombre) continue;
-        const p = String(k['proveedor'] ?? '').trim();
+        const p = iProv >= 0 ? String(f[iProv] ?? '').trim() : '';
         const prov = PROVEEDORES.find(x => x.toLowerCase() === p.toLowerCase()) || null;
-        mapa.set(no, { no_empleado: no, nombre, proveedor: prov, activo: true });
+        mapa.set(no, { no_empleado: no, nombre: nombre.toUpperCase(), proveedor: prov, activo: true });
       }
-      if (!mapa.size) throw new Error('No encontré filas válidas. Revisa los encabezados (No. empleado, Nombre).');
+      if (!mapa.size) throw new Error('No encontré filas válidas. Revisa que haya número de empleado y nombre.');
       const lista = [...mapa.values()];
       for (let i = 0; i < lista.length; i += 300) {
         const { error } = await supabaseClient.from('operadores').upsert(lista.slice(i, i + 300), { onConflict: 'no_empleado' });
