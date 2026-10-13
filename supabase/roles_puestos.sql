@@ -27,6 +27,7 @@ $$;
 -- ---------- operadores: DH y PMO dan de alta y editan ----------
 drop policy if exists operadores_admin on public.operadores;
 drop policy if exists operadores_dh on public.operadores;
+drop policy if exists operadores_dh_upd on public.operadores;
 drop policy if exists operadores_pmo_borra on public.operadores;
 create policy operadores_dh on public.operadores for insert to authenticated
   with check (public.mi_rol() in ('dh', 'pmo'));
