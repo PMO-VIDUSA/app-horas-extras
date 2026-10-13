@@ -46,9 +46,9 @@ function renderRegistro() {
       <label>Correo @vidusa.com <input type="email" id="r-correo" autocomplete="username" required></label>
       <label>Puesto <select id="r-puesto" required>
         <option value="">Elige tu puesto</option>
-        <option value="obra">Obra — captura las horas</option>
-        <option value="dh">DH — da de alta a la gente y descarga para pagos</option>
-        <option value="pmo">PMO — administra la app</option>
+        <option value="obra">Obra</option>
+        <option value="dh">DH</option>
+        <option value="pmo">PMO</option>
       </select></label>
       <label>Contraseña (mín. 8) <input type="password" id="r-pass" minlength="8" autocomplete="new-password" required></label>
       <button class="primary" type="submit">Registrarme</button>
