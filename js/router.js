@@ -163,13 +163,19 @@ const Router = {
     const q = new URLSearchParams(location.search);
     const tokenHash = q.get('token_hash'), tipo = q.get('type');
     if (tokenHash && (tipo === 'recovery' || tipo === 'signup')) {
+      // Abrir el link NO lo gasta: los escáneres de correo lo abren solos. Se canjea solo con el clic en «Continuar».
       const esReset = tipo === 'recovery';
-      if (esReset) marcarFlujoRecuperacion(true);
-      const { error } = await supabaseClient.auth.verifyOtp({ token_hash: tokenHash, type: tipo });
-      history.replaceState(null, '', location.pathname);
-      if (error) { marcarFlujoRecuperacion(false); renderLogin(esReset ? MSG_RESET_EXPIRADO : MSG_CONFIRM_EXPIRADO); }
-      else if (esReset) renderNuevaPassword();
-      else { await Auth.sincronizar(); renderApp(); }
+      tarjeta(`<h1>${esReset ? 'Restablece tu contraseña' : 'Confirma tu cuenta'}</h1>
+        <p>${esReset ? 'Da clic en continuar para elegir tu contraseña nueva.' : 'Da clic en continuar para confirmar tu correo y entrar.'}</p>
+        <button class="primary" id="b-cont">Continuar</button><p id="c-msg" class="msg err"></p>`);
+      document.getElementById('b-cont').onclick = e => conBoton(e.target, 'Verificando…', async () => {
+        if (esReset) marcarFlujoRecuperacion(true);
+        const { error } = await supabaseClient.auth.verifyOtp({ token_hash: tokenHash, type: tipo });
+        history.replaceState(null, '', location.pathname);
+        if (error) { marcarFlujoRecuperacion(false); renderLogin(esReset ? MSG_RESET_EXPIRADO : MSG_CONFIRM_EXPIRADO); }
+        else if (esReset) renderNuevaPassword();
+        else { await Auth.sincronizar(); renderApp(); }
+      });
       return;
     }
     if (enFlujoRecuperacion()) { renderNuevaPassword(); return; }

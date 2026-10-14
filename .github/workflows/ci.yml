@@ -1,0 +1,20 @@
+# En cada push y PR: sintaxis de todo el JS de la app y los tests de reglas de negocio.
+# Sin dependencias ni build (scripts clásicos). Vercel despliega por su cuenta; si esto sale en rojo, revisa el cambio.
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Sintaxis del JS
+        run: for f in config.js js/*.js; do node --check "$f" || exit 1; done
+      - name: Tests
+        run: for t in tests/*.test.mjs; do node "$t" || exit 1; done

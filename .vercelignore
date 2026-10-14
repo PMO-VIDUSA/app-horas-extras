@@ -1,0 +1,7 @@
+# Solo se publica la app (index.html, config.js, styles.css, js/). SQL, docs y tests se quedan en el repo.
+supabase/
+tests/
+.github/
+*.md
+*.xlsx
+*.py
