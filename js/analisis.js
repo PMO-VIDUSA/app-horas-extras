@@ -20,11 +20,14 @@ const n0 = v => Math.round(v).toLocaleString('es-MX');
 
 async function vistaAnalisis(el) {
   el.innerHTML = '<p class="cargando">Cargando análisis…</p>';
-  let filas, alertas;
+  let filas, alertas, porDia, porSalida;
   try {
-    [filas, alertas] = await Promise.all([
+    [filas, alertas, porDia, porSalida] = await Promise.all([
       leerTodo(() => supabaseClient.from('analisis_semanal').select('*').order('semana').order('no_empleado').order('residente').order('fraccionamiento')),
       leerTodo(() => supabaseClient.from('alertas_horas').select('*').order('semana', { ascending: false }).order('no_empleado').order('tipo')),
+      // detalle (supabase/analisis_detalle.sql); si aún no se corrió, el resto del tablero funciona igual
+      leerTodo(() => supabaseClient.from('analisis_dia').select('*').order('semana').order('residente').order('fraccionamiento').order('dia')).catch(() => null),
+      leerTodo(() => supabaseClient.from('analisis_salida').select('*').order('semana').order('residente').order('fraccionamiento').order('salida')).catch(() => null),
       cargarChart(),
     ]);
   } catch (e) {
@@ -42,6 +45,9 @@ async function vistaAnalisis(el) {
     if (!nomRes.has(f.kRes)) nomRes.set(f.kRes, f.residente);
     if (!nomFr.has(f.kFr)) nomFr.set(f.kFr, f.fraccionamiento);
     f.hrs_extra = Number(f.hrs_extra || 0); f.hrs_dia = Number(f.hrs_dia || 0);
+  }
+  for (const f of [...(porDia || []), ...(porSalida || [])]) {
+    f.kRes = claveNom(f.residente); f.kFr = claveNom(f.fraccionamiento); f.hrs_extra = Number(f.hrs_extra || 0);
   }
   const semanas = [...new Set(filas.map(f => f.semana))].sort();
   const opt = (arr, txt = x => x) => arr.map(x => `<option value="${esc(x)}">${esc(txt(x))}</option>`).join('');
@@ -66,6 +72,17 @@ async function vistaAnalisis(el) {
       <div class="card"><h2>Por frente</h2><div class="graf alta"><canvas id="a-fr-g"></canvas></div></div>
     </div>
     <div class="card"><h2>Operadores con más horas extra</h2><div class="graf alta"><canvas id="a-op-g"></canvas></div></div>
+    <div class="card"><h2>Operadores crónicos</h2>
+      <p class="hint">Tienen horas extra en el <b>80% o más</b> de sus semanas y promedian <b>8 h o más</b> por semana: no es extra ocasional, es jornada larga fija.
+        <b>Arriba de 9 h/sem</b> = horas que, según la Ley Federal del Trabajo, se pagan triple.</p>
+      <div class="tabla-wrap"><table class="grid" id="a-cron"></table></div></div>
+    <div class="dos">
+      <div class="card"><h2>Extra por día de la semana</h2><div class="graf"><canvas id="a-dia-g"></canvas></div>
+        <p class="hint" id="a-dia-h"></p></div>
+      <div class="card"><h2>¿A qué hora salen? (L-V, días con extra)</h2><div class="graf"><canvas id="a-sal-g"></canvas></div>
+        <p class="hint">El extra entre semana viene de salir tarde, no de entrar temprano.</p></div>
+    </div>
+    <div class="card"><h2>Por proveedor</h2><div class="tabla-wrap"><table class="grid" id="a-prov"></table></div></div>
     <div class="card"><h2>Ranking de residentes</h2>
       <p class="hint"><b>h extra por operador-semana</b> compara residentes con equipos de distinto tamaño: cuántas horas extra genera, en promedio, cada operador en una semana.</p>
       <div class="tabla-wrap"><table class="grid" id="a-tabla"></table></div></div>
@@ -114,10 +131,16 @@ async function vistaAnalisis(el) {
     const extra = rs.reduce((a, f) => a + f.hrs_extra, 0), dia = rs.reduce((a, f) => a + f.hrs_dia, 0);
     const ops = new Set(rs.filter(f => f.hrs_extra > 0).map(f => f.no_empleado)).size;
     const nSem = new Set(rs.map(f => f.semana)).size || 1;
+    // por operador y semana (sumando residentes/frentes): base de crónicos y del exceso sobre 9 h
+    const opSem = new Map();
+    for (const f of rs) { const k = f.no_empleado + '|' + f.semana; opSem.set(k, (opSem.get(k) || 0) + f.hrs_extra); }
+    const exceso9 = [...opSem.values()].reduce((a, h) => a + Math.max(0, h - 9), 0);
+    const semanas9 = [...opSem.values()].filter(h => h > 9).length;
     $('a-kpis').innerHTML = [
       ['Horas extra', n0(extra)], ['% de lo trabajado', (dia ? extra / dia * 100 : 0).toFixed(1) + '%'],
-      ['Promedio por semana', n0(extra / nSem)], ['Operadores con extra', n0(ops)], ['Semanas', n0(nSem)],
-    ].map(([t, v]) => `<div class="kpi"><span>${t}</span><b>${v}</b></div>`).join('');
+      ['Promedio por semana', n0(extra / nSem)], ['Operadores con extra', n0(ops)],
+      ['Arriba de 9 h/sem (triple)', `${n0(exceso9)} h`, `${(extra ? exceso9 / extra * 100 : 0).toFixed(0)}% del extra · ${n0(semanas9)} semanas-operador`],
+    ].map(([t, v, s]) => `<div class="kpi"><span>${t}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`).join('');
 
     const porSem = new Map(); rs.forEach(f => porSem.set(f.semana, (porSem.get(f.semana) || 0) + f.hrs_extra));
     const sems = semanas.filter(s => s >= ini && s <= fin);
@@ -138,6 +161,62 @@ async function vistaAnalisis(el) {
         <td>${esc(e.nombre)}</td><td class="num">${n1(e.extra)}</td><td class="num">${(extra ? e.extra / extra * 100 : 0).toFixed(1)}%</td>
         <td class="num">${(e.dia ? e.extra / e.dia * 100 : 0).toFixed(1)}%</td><td class="num">${e.ops.size}</td>
         <td class="num">${n1(e.extra / (e.opsem.size || 1))}</td></tr>`).join('')}</tbody>`;
+
+    // ---- crónicos ----
+    const porOp = new Map();
+    for (const f of rs) {
+      const e = porOp.get(f.no_empleado) || { nombre: f.nombre, no: f.no_empleado, extra: 0, sem: new Map(), res: new Map(), fr: new Map(), prov: new Map() };
+      e.extra += f.hrs_extra; e.sem.set(f.semana, (e.sem.get(f.semana) || 0) + f.hrs_extra);
+      const suma = (m, k) => m.set(k, (m.get(k) || 0) + f.hrs_extra + 1e-6);
+      suma(e.res, nomRes.get(f.kRes)); suma(e.fr, nomFr.get(f.kFr)); if (f.proveedor) suma(e.prov, f.proveedor);
+      porOp.set(f.no_empleado, e);
+    }
+    const principal = m => [...m].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+    const cron = [...porOp.values()].map(e => {
+      const hs = [...e.sem.values()];
+      return { ...e, semanas: hs.length, conExtra: hs.filter(h => h > 0).length, prom: e.extra / (hs.length || 1),
+               triple: hs.reduce((a, h) => a + Math.max(0, h - 9), 0) };
+    }).filter(e => e.semanas >= 4 && e.conExtra / e.semanas >= 0.8 && e.prom >= 8).sort((a, b) => b.extra - a.extra);
+    const extraCron = cron.reduce((a, e) => a + e.extra, 0);
+    $('a-cron').innerHTML = cron.length ? `<caption>${cron.length} operadores = <b>${(extra ? extraCron / extra * 100 : 0).toFixed(0)}%</b> de todo el extra del filtro</caption>
+      <thead><tr><th>Operador</th><th>Residente</th><th>Frente</th><th>Proveedor</th><th>Horas extra</th><th>h/semana</th>
+      <th>Semanas con extra</th><th>Arriba de 9 h/sem</th></tr></thead><tbody>${cron.map(e => `<tr>
+        <td>${esc(e.nombre)} (${e.no})</td><td>${esc(principal(e.res))}</td><td>${esc(principal(e.fr))}</td><td>${esc(principal(e.prov))}</td>
+        <td class="num">${n1(e.extra)}</td><td class="num">${n1(e.prom)}</td><td class="num">${e.conExtra} de ${e.semanas}</td>
+        <td class="num">${n1(e.triple)}</td></tr>`).join('')}</tbody>`
+      : '<tbody><tr><td class="sub">Nadie cumple el criterio en este filtro.</td></tr></tbody>';
+
+    // ---- día de la semana y hora de salida (vistas de detalle) ----
+    const enFiltro = f => f.semana >= ini && f.semana <= fin && (!res || f.kRes === res) && (!fr || f.kFr === fr);
+    if (porDia) {
+      const DIAS_N = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+      const d = DIAS_N.map(() => ({ extra: 0, jor: 0, con: 0 }));
+      porDia.filter(enFiltro).forEach(f => { const x = d[f.dia - 1]; x.extra += f.hrs_extra; x.jor += f.jornadas; x.con += f.con_extra; });
+      const totD = d.reduce((a, x) => a + x.extra, 0) || 1;
+      pinta('a-dia-g', { type: 'bar', data: { labels: DIAS_N, datasets: [{ data: d.map(x => r2(x.extra)),
+        backgroundColor: d.map((x, i) => (i >= 5 ? '#8b5cf6' : LIMA)), borderRadius: 3, maxBarThickness: 36 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: {
+          label: c => { const x = d[c.dataIndex]; return [`${n1(x.extra)} h extra (${(x.extra / totD * 100).toFixed(1)}%)`,
+            `${x.jor ? r2(x.extra / x.jor) : 0} h por jornada · ${x.jor ? (x.con / x.jor * 100).toFixed(0) : 0}% con extra`]; } } } },
+          scales: { y: { beginAtZero: true, title: { display: true, text: 'horas extra' } } } } });
+      const top = d.map((x, i) => [DIAS_N[i], x]).slice(0, 5).sort((a, b) => b[1].extra / (b[1].jor || 1) - a[1].extra / (a[1].jor || 1))[0];
+      $('a-dia-h').textContent = `Fin de semana: ${((d[5].extra + d[6].extra) / totD * 100).toFixed(0)}% del extra. Entre semana, el día con más extra por jornada es el ${top[0]}.`;
+    } else $('a-dia-h').textContent = 'Falta correr supabase/analisis_detalle.sql para ver esta gráfica.';
+    if (porSalida) {
+      const ORD = ['hasta 17:30', '17:31–18:30', '18:31–19:30', '19:31–20:30', 'después de 20:30'];
+      const s = new Map(ORD.map(k => [k, { extra: 0, jor: 0 }]));
+      porSalida.filter(enFiltro).forEach(f => { const x = s.get(f.salida); if (x) { x.extra += f.hrs_extra; x.jor += f.jornadas; } });
+      pinta('a-sal-g', { type: 'bar', data: { labels: ORD, datasets: [{ data: ORD.map(k => r2(s.get(k).extra)), backgroundColor: LIMA, borderRadius: 3, maxBarThickness: 36 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: {
+          label: c => `${n1(s.get(ORD[c.dataIndex]).extra)} h extra en ${n0(s.get(ORD[c.dataIndex]).jor)} jornadas` } } },
+          scales: { y: { beginAtZero: true, title: { display: true, text: 'horas extra' } } } } });
+    }
+
+    // ---- proveedor ----
+    const gP = agrupa(rs, f => f.proveedor || '(sin proveedor)', f => f.proveedor || '(sin proveedor)');
+    $('a-prov').innerHTML = `<thead><tr><th>Proveedor</th><th>Horas extra</th><th>% del extra</th><th>Operadores</th><th>% de lo trabajado</th></tr></thead>
+      <tbody>${gP.map(e => `<tr><td>${esc(e.nombre)}</td><td class="num">${n1(e.extra)}</td><td class="num">${(extra ? e.extra / extra * 100 : 0).toFixed(1)}%</td>
+        <td class="num">${e.ops.size}</td><td class="num">${(e.dia ? e.extra / e.dia * 100 : 0).toFixed(1)}%</td></tr>`).join('')}</tbody>`;
 
     const al = alertas.filter(a => a.semana >= ini && a.semana <= fin && (!res || claveNom(a.residente) === res || !a.residente));
     $('a-alertas').innerHTML = al.length ? `<thead><tr><th>Semana</th><th>Operador</th><th>Residente</th><th>Alerta</th><th>Detalle</th></tr></thead>

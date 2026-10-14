@@ -159,3 +159,5 @@ table.grid { border-collapse:separate; border-spacing:0; width:100%; }
 .graf { position:relative; height:260px; } .graf.alta { height:420px; }
 .log { white-space:pre-wrap; font:12px/1.5 var(--mono); color:var(--fog); background:var(--carbon); border:1px solid var(--graphite);
   border-radius:8px; padding:10px 12px; max-height:240px; overflow:auto; }
+.kpi small { display:block; margin-top:2px; font-size:11px; color:var(--fog); }
+table.grid caption { caption-side:top; text-align:left; padding:0 0 8px; color:var(--mist); font-size:13px; }
