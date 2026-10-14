@@ -143,3 +143,8 @@ table.grid { border-collapse:separate; border-spacing:0; width:100%; }
 .festivos-sel legend { color:var(--paper); font-weight:510; padding:0 6px; }
 #d-fest { display:flex; flex-wrap:wrap; gap:6px 16px; }
 #d-fest .chk { display:inline-flex; }
+
+/* ---- Candado de captura ---- */
+.candado { margin:0 0 12px; padding:10px 14px; border:1px solid var(--coral); border-radius:8px; color:var(--bone);
+  background:rgba(235,87,87,.08); font-size:13px; }
+.dia.futuro { opacity:.45; }

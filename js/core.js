@@ -81,6 +81,18 @@ function fmtCorta(iso) { const d = fechaObj(iso); return `${String(d.getDate()).
 function fmtLarga(iso) { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
 function diaSemana(iso) { return DIAS[fechaObj(iso).getDay()]; }
 function hoyIso() { return isoDe(new Date()); }
+// Semana Vidusa (jueves a miercoles), igual que public.semana_vidusa / semana_cerrada en la base.
+function inicioSemanaVidusa(iso) { const d = fechaObj(iso); return sumaDias(iso, -(((d.getDay() || 7) - 4 + 7) % 7)); }
+function semanaVidusa(iso) {
+  const ini = inicioSemanaVidusa(iso), y = fechaObj(sumaDias(ini, 6)).getFullYear();
+  const n = Math.round((fechaObj(ini) - fechaObj(inicioSemanaVidusa(`${y}-01-01`))) / 864e5 / 7) + 1;
+  return String(y % 100).padStart(2, '0') + String(n).padStart(2, '0');
+}
+// Cierre: jueves siguiente a las 12:00. La base aplica la regla de verdad (hora de Monterrey); esto solo avisa.
+function semanaCerrada(iso) {
+  const [y, m, d] = sumaDias(inicioSemanaVidusa(iso), 7).split('-').map(Number);
+  return new Date() >= new Date(y, m - 1, d, 12, 0);
+}
 // Jornada normal del dia (igual que public.jornada_normal en la base): L-V 8.5 h, sabado 5.5 h, domingo 0 h.
 function jornadaNormal(iso) { const d = fechaObj(iso).getDay(); return d === 6 ? 5.5 : d === 0 ? 0 : 8.5; }
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;

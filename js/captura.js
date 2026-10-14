@@ -34,14 +34,28 @@ async function vistaCaptura(el) {
     </div>
     <datalist id="dl-fr">${fracs.map(f => `<option value="${esc(f.nombre)}">`).join('')}</datalist>
     <datalist id="dl-rs">${resis.map(f => `<option value="${esc(f.nombre)}">`).join('')}</datalist>
+    <p id="c-candado" class="candado" hidden></p>
     <div class="tabla-wrap"><table class="grid" id="c-tabla"></table></div>`;
 
   const $ = id => document.getElementById(id);
   const estado = (t, cls = '') => { $('c-estado').textContent = t; $('c-estado').className = 'estado ' + cls; };
 
+  // Candado (lo aplica la base; aquí solo se avisa y se bloquean los campos): Obra no captura días que
+  // no han llegado ni semanas cerradas (jueves 12:00). PMO sí puede corregir.
+  const esPmo = Auth.getSession()?.rol === 'pmo';
+  const bloqueo = f => f > hoyIso() ? 'futuro' : semanaCerrada(f) ? 'cerrada' : '';
+  const bloqueado = () => !esPmo && !!bloqueo(st.fecha);
+  function pintarCandado() {
+    const b = bloqueo(st.fecha), p = $('c-candado');
+    p.hidden = !b;
+    p.textContent = b === 'futuro' ? 'Este día todavía no llega: no se puede capturar.'
+      : b ? `La semana ${semanaVidusa(st.fecha)} ya cerró (jueves 12:00).` + (esPmo ? ' Como PMO puedes corregirla; el cambio queda en la bitácora.' : ' Solo un PMO puede modificarla.') : '';
+    $('c-copiar').disabled = bloqueado();
+  }
+
   function pintarDias() {
     $('c-dias').innerHTML = mapa.get(st.semana).map(f =>
-      `<button class="dia${f === st.fecha ? ' on' : ''}${fest.has(f) ? ' fest' : ''}" data-f="${f}" title="${esc(fest.get(f) || '')}">
+      `<button class="dia${f === st.fecha ? ' on' : ''}${fest.has(f) ? ' fest' : ''}${bloqueo(f) === 'futuro' ? ' futuro' : ''}" data-f="${f}" title="${esc(fest.get(f) || '')}">
          ${diaSemana(f)} ${fmtCorta(f)}${fest.has(f) ? ' ★' : ''}</button>`).join('');
     $('c-dias').querySelectorAll('.dia').forEach(b => b.onclick = () => { st.fecha = b.dataset.f; pintarDias(); cargarDia(); });
   }
@@ -52,7 +66,7 @@ async function vistaCaptura(el) {
     if (error) { estado(''); toast('Error al preparar la semana: ' + error.message, 'err'); return; }
     const fechas = mapa.get(st.semana);
     const hoy = hoyIso();
-    st.fecha = fechas.includes(hoy) ? hoy : fechas[0];
+    st.fecha = fechas.includes(hoy) ? hoy : fechas.filter(f => f <= hoy).pop() || fechas[0];
     pintarDias(); await cargarDia();
   }
 
@@ -62,22 +76,22 @@ async function vistaCaptura(el) {
       st.filas = await leerTodo(() => supabaseClient.from('registros')
         .select('*, operadores(nombre)').eq('fecha', st.fecha).order('no_empleado'));
     } catch (e) { estado(''); toast('Error: ' + e.message, 'err'); return; }
-    estado(''); pintarTabla();
+    estado(''); pintarCandado(); pintarTabla();
   }
 
   const selOpts = (lista, v) => `<option value=""></option>` + lista.map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('');
   const horasTxt = n => (n == null ? '—' : r2(Number(n)).toFixed(2));
 
   function filaHtml(r) {
-    const ver = r.asistencia === 'Si';
+    const lock = bloqueado(), ver = r.asistencia === 'Si' && !lock, dis = lock ? ' disabled' : '';
     const t = c => `<td><input type="time" data-c="${c}" value="${hhmm(r[c])}"${ver ? '' : ' disabled'}></td>`;
     return `<tr data-id="${r.id}" class="a-${esc(r.asistencia || 'vacio')}">
       <td class="num">${r.no_empleado}</td>
       <td class="nom">${esc(r.operadores?.nombre)}</td>
-      <td><input list="dl-fr" data-c="fraccionamientos" value="${esc(r.fraccionamientos)}"></td>
-      <td><input list="dl-rs" data-c="residente" value="${esc(r.residente)}"></td>
-      <td><select data-c="asistencia">${selOpts(ASISTENCIAS, r.asistencia)}</select></td>
-      <td><select data-c="proveedor">${selOpts(PROVEEDORES, r.proveedor)}</select></td>
+      <td><input list="dl-fr" data-c="fraccionamientos" value="${esc(r.fraccionamientos)}"${dis}></td>
+      <td><input list="dl-rs" data-c="residente" value="${esc(r.residente)}"${dis}></td>
+      <td><select data-c="asistencia"${dis}>${selOpts(ASISTENCIAS, r.asistencia)}</select></td>
+      <td><select data-c="proveedor"${dis}>${selOpts(PROVEEDORES, r.proveedor)}</select></td>
       ${t('ini_man')}${t('fin_man')}${t('ini_tar')}${t('fin_tar')}
       <td class="h" data-o="hrs_dia">${horasTxt(r.hrs_dia)}</td>
       <td class="h ex" data-o="hrs_extra">${horasTxt(r.hrs_extra)}</td>
@@ -103,7 +117,7 @@ async function vistaCaptura(el) {
     estado('Guardando…');
     const { data, error } = await supabaseClient.from('registros').update(patch).eq('id', id)
       .select('*, operadores(nombre)').single();
-    if (error) { estado('Error al guardar', 'err'); toast('No se guardó: ' + error.message, 'err'); return; }
+    if (error) { estado('Error al guardar', 'err'); toast('No se guardó: ' + error.message, 'err'); tr.outerHTML = filaHtml(r); return; }
     Object.assign(r, data);
     tr.outerHTML = filaHtml(r);
     $('c-info').textContent = `${st.filas.filter(x => x.asistencia).length} de ${st.filas.length} capturados`;
