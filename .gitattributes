@@ -1,0 +1,2 @@
+# Librerías fijadas: byte por byte (su sha256 está en js/vendor/README.md)
+js/vendor/** -text
