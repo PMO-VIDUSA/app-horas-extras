@@ -148,3 +148,14 @@ table.grid { border-collapse:separate; border-spacing:0; width:100%; }
 .candado { margin:0 0 12px; padding:10px 14px; border:1px solid var(--coral); border-radius:8px; color:var(--bone);
   background:rgba(235,87,87,.08); font-size:13px; }
 .dia.futuro { opacity:.45; }
+
+/* ---- Análisis ---- */
+.filtros { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:flex-end; }
+.filtros label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--fog); }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:0 0 16px; }
+.kpi { border:1px solid var(--graphite); border-radius:10px; padding:12px 14px; background:var(--carbon); }
+.kpi span { display:block; font-size:12px; color:var(--fog); }
+.kpi b { display:block; margin-top:4px; font-size:24px; font-weight:590; color:var(--paper); letter-spacing:-.02em; }
+.graf { position:relative; height:260px; } .graf.alta { height:420px; }
+.log { white-space:pre-wrap; font:12px/1.5 var(--mono); color:var(--fog); background:var(--carbon); border:1px solid var(--graphite);
+  border-radius:8px; padding:10px 12px; max-height:240px; overflow:auto; }

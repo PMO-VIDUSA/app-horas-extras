@@ -126,6 +126,8 @@ const VISTAS = {
   semanas:   { titulo: 'Semanas',    fn: vistaSemanas,    roles: ['pmo'] },
   festivos:  { titulo: 'Festivos',   fn: vistaFestivos,   roles: ['pmo'] },
   catalogos: { titulo: 'Catálogos',  fn: vistaCatalogos,  roles: ['pmo'] },
+  analisis:  { titulo: 'Análisis',   fn: vistaAnalisis,   roles: ['dh', 'pmo'] },
+  historico: { titulo: 'Histórico',  fn: vistaHistorico,  roles: ['pmo'] },
   usuarios:  { titulo: 'Usuarios',   fn: vistaUsuarios,   roles: ['pmo'] },
 };
 let vistaActual = 'captura';
