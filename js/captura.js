@@ -65,6 +65,9 @@ async function vistaCaptura(el) {
     const { error } = await supabaseClient.rpc('generar_semana', { p_semana: st.semana });
     if (error) { estado(''); toast('Error al preparar la semana: ' + error.message, 'err'); return; }
     const fechas = mapa.get(st.semana);
+    const { count } = await supabaseClient.from('operadores_semana').select('*', { count: 'exact', head: true })
+      .eq('semana', semanaVidusa(fechas[0]));
+    st.sinPersonal = !count;
     const hoy = hoyIso();
     st.fecha = fechas.includes(hoy) ? hoy : fechas.filter(f => f <= hoy).pop() || fechas[0];
     pintarDias(); await cargarDia();
@@ -105,6 +108,11 @@ async function vistaCaptura(el) {
       (!st.soloPend || !r.asistencia));
     const cap = st.filas.filter(r => r.asistencia).length;
     $('c-info').textContent = `${cap} de ${st.filas.length} capturados`;
+    if (st.sinPersonal && !st.filas.length) {
+      $('c-tabla').innerHTML = `<tbody><tr><td class="vacio-semana">DH todavía no carga el personal de la semana ${esc(semanaVidusa(st.fecha))}
+        (${fmtLarga(inicioSemanaVidusa(st.fecha))} al ${fmtLarga(sumaDias(inicioSemanaVidusa(st.fecha), 6))}). En cuanto lo cargue en Operadores, aparece aquí.</td></tr></tbody>`;
+      return;
+    }
     $('c-tabla').innerHTML = `<thead><tr>
       <th>No.</th><th>Nombre</th><th>Fraccionamiento</th><th>Residente</th><th>Asistencia</th><th>Proveedor</th>
       <th>Inicio mañana</th><th>Fin mañana</th><th>Inicio tarde</th><th>Fin tarde</th><th>Horas</th><th>Extras</th>

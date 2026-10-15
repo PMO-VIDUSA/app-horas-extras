@@ -161,3 +161,4 @@ table.grid { border-collapse:separate; border-spacing:0; width:100%; }
   border-radius:8px; padding:10px 12px; max-height:240px; overflow:auto; }
 .kpi small { display:block; margin-top:2px; font-size:11px; color:var(--fog); }
 table.grid caption { caption-side:top; text-align:left; padding:0 0 8px; color:var(--mist); font-size:13px; }
+.vacio-semana { padding:28px 18px !important; color:var(--mist); font-size:14px; text-align:center; }

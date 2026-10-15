@@ -9,7 +9,7 @@ App: https://app-horas-extras-three.vercel.app · Stack: HTML/JS sin build + Sup
 | Puesto | Puede |
 |---|---|
 | **Obra** | Capturar horas y descargar el Excel |
-| **DH** | Dar de alta a la gente (Operadores), descargar para pagos (marcando festivos) y ver Análisis |
+| **DH** | Cargar el personal de cada semana (Operadores), descargar para pagos (marcando festivos) y ver Análisis |
 | **PMO** | Todo: semanas, festivos, catálogos, usuarios, histórico y análisis; corregir semanas cerradas |
 
 Cada usuario elige su puesto al registrarse (solo correos @vidusa.com, confirmados por correo). Un PMO lo puede cambiar en Usuarios.
@@ -30,6 +30,7 @@ Las mismas reglas viven en la base (RLS y triggers): no dependen de la pantalla.
 4. `supabase/integridad.sql` — candados y bitácora
 5. `supabase/historico_analisis.sql` — histórico y vistas del análisis
 6. `supabase/analisis_detalle.sql` — día de la semana y hora de salida
+7. `supabase/personal_semana.sql` — personal por semana (Captura solo muestra a quien DH cargó esa semana)
 
 Todos son idempotentes (se pueden volver a correr). Auth/correo: ver `PASOS.md`.
 
