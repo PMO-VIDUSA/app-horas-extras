@@ -27,7 +27,7 @@ create policy op_semana_del on public.operadores_semana for delete to authentica
 -- Semanas pasadas: su lista = quien ya tenía filas en Captura (así no se pierde a nadie de lo ya capturado).
 -- La semana en curso NO se siembra: la carga DH.
 insert into public.operadores_semana (semana, no_empleado, cargado_por)
-select distinct public.semana_vidusa(r.fecha), r.no_empleado, null
+select distinct public.semana_vidusa(r.fecha), r.no_empleado, null::uuid
 from public.registros r
 where r.fecha < public.inicio_semana_vidusa(public.hoy_mty()::date)
 on conflict do nothing;
