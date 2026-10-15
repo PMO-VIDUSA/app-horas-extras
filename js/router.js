@@ -155,6 +155,11 @@ function renderApp(vista) {
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => renderApp(b.dataset.v));
   document.getElementById('b-out').onclick = async () => { await Auth.logout(); renderLogin(); };
   VISTAS[vistaActual].fn(document.getElementById('main'));
+  // DH y PMO: el análisis se calcula en segundo plano al entrar, para que al abrir la pestaña ya esté
+  if ((s.rol === 'dh' || s.rol === 'pmo') && !renderApp._precargado) {
+    renderApp._precargado = true;
+    datosAnalisis().catch(() => {}); cargarChart().catch(() => {});
+  }
 }
 
 // ---------- Arranque ----------
@@ -197,5 +202,5 @@ document.addEventListener('DOMContentLoaded', () => Router.init());
 supabaseClient.auth.onAuthStateChange(async (event) => {
   if (event === 'PASSWORD_RECOVERY') { marcarFlujoRecuperacion(true); renderNuevaPassword(); return; }
   if (enFlujoRecuperacion() && event !== 'SIGNED_OUT') return;
-  if (event === 'SIGNED_OUT') { marcarFlujoRecuperacion(false); sesionActual = null; renderLogin(); }
+  if (event === 'SIGNED_OUT') { marcarFlujoRecuperacion(false); sesionActual = null; memoAnalisis = null; renderApp._precargado = false; renderLogin(); }
 });

@@ -31,6 +31,7 @@ Las mismas reglas viven en la base (RLS y triggers): no dependen de la pantalla.
 5. `supabase/historico_analisis.sql` — histórico y vistas del análisis
 6. `supabase/analisis_detalle.sql` — día de la semana y hora de salida
 7. `supabase/personal_semana.sql` — personal por semana (Captura solo muestra a quien DH cargó esa semana)
+8. `supabase/analisis_rapido.sql` — el Análisis en una sola llamada (rápido)
 
 Todos son idempotentes (se pueden volver a correr). Auth/correo: ver `PASOS.md`.
 

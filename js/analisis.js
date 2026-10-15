@@ -13,23 +13,45 @@ const cargarChart = () => chartP ||= new Promise((ok, ko) => {
   document.head.append(s);
 });
 
+// Datos del análisis: UNA llamada a analisis_datos() (supabase/analisis_rapido.sql) que calcula todo una vez y lo manda
+// compacto. Antes eran 4 vistas paginadas de 1000 en 1000 y cada página recalculaba todo. Se guarda 5 min en memoria:
+// volver a la pestaña es instantáneo. Si la función aún no existe, cae a las vistas (lento pero funciona).
+let memoAnalisis = null;
+const TTL_ANALISIS = 5 * 60 * 1000;
+const aObjs = (filas, campos) => filas.map(f => Object.fromEntries(campos.map((c, i) => [c, f[i]])));
+async function datosAnalisis(fresco = false) {
+  if (!fresco && memoAnalisis && Date.now() - memoAnalisis.t < TTL_ANALISIS) return memoAnalisis.p;
+  const p = (async () => {
+    const { data, error } = await supabaseClient.rpc('analisis_datos');
+    if (!error && data) return {
+      filas: aObjs(data.semanal, ['semana', 'no_empleado', 'nombre', 'residente', 'fraccionamiento', 'proveedor', 'dias', 'hrs_dia', 'hrs_extra']),
+      porDia: aObjs(data.dia, ['semana', 'residente', 'fraccionamiento', 'dia', 'jornadas', 'con_extra', 'hrs_extra']),
+      porSalida: aObjs(data.salida, ['semana', 'residente', 'fraccionamiento', 'salida', 'jornadas', 'hrs_extra']),
+      alertas: aObjs(data.alertas, ['semana', 'no_empleado', 'nombre', 'residente', 'tipo', 'detalle']),
+    };
+    const [filas, alertas, porDia, porSalida] = await Promise.all([
+      leerTodo(() => supabaseClient.from('analisis_semanal').select('*').order('semana').order('no_empleado').order('residente').order('fraccionamiento')),
+      leerTodo(() => supabaseClient.from('alertas_horas').select('*').order('semana', { ascending: false }).order('no_empleado').order('tipo')),
+      leerTodo(() => supabaseClient.from('analisis_dia').select('*').order('semana').order('residente').order('fraccionamiento').order('dia')).catch(() => null),
+      leerTodo(() => supabaseClient.from('analisis_salida').select('*').order('semana').order('residente').order('fraccionamiento').order('salida')).catch(() => null),
+    ]);
+    return { filas, alertas, porDia, porSalida };
+  })();
+  memoAnalisis = { t: Date.now(), p };
+  p.catch(() => { if (memoAnalisis?.p === p) memoAnalisis = null; });
+  return p;
+}
+
 // mismo residente/frente escrito distinto (acentos, mayúsculas, espacios) cuenta como uno solo
 const claveNom = s => quitaAcentos(String(s || '')).replace(/\s+/g, ' ');
 const n1 = v => r2(v).toLocaleString('es-MX', { maximumFractionDigits: 1 });
 const n0 = v => Math.round(v).toLocaleString('es-MX');
 
-async function vistaAnalisis(el) {
+async function vistaAnalisis(el, fresco = false) {
   el.innerHTML = '<p class="cargando">Cargando análisis…</p>';
   let filas, alertas, porDia, porSalida;
   try {
-    [filas, alertas, porDia, porSalida] = await Promise.all([
-      leerTodo(() => supabaseClient.from('analisis_semanal').select('*').order('semana').order('no_empleado').order('residente').order('fraccionamiento')),
-      leerTodo(() => supabaseClient.from('alertas_horas').select('*').order('semana', { ascending: false }).order('no_empleado').order('tipo')),
-      // detalle (supabase/analisis_detalle.sql); si aún no se corrió, el resto del tablero funciona igual
-      leerTodo(() => supabaseClient.from('analisis_dia').select('*').order('semana').order('residente').order('fraccionamiento').order('dia')).catch(() => null),
-      leerTodo(() => supabaseClient.from('analisis_salida').select('*').order('semana').order('residente').order('fraccionamiento').order('salida')).catch(() => null),
-      cargarChart(),
-    ]);
+    [{ filas, alertas, porDia, porSalida }] = await Promise.all([datosAnalisis(fresco), cargarChart()]);
   } catch (e) {
     el.innerHTML = `<p class="msg err">No se pudo cargar el análisis: ${esc(e.message)}. ¿Ya se corrió supabase/historico_analisis.sql?</p>`;
     return;
@@ -63,6 +85,7 @@ async function vistaAnalisis(el) {
         <label>Residente <select id="a-res"><option value="">Todos</option>${opt(porNombre(nomRes), k => nomRes.get(k))}</select></label>
         <label>Frente <select id="a-fr"><option value="">Todos</option>${opt(porNombre(nomFr), k => nomFr.get(k))}</select></label>
         <button id="a-limpiar">Limpiar filtros</button>
+        <button id="a-actualizar" title="Vuelve a calcular con lo último capturado">Actualizar datos</button>
       </div>
     </div>
     <div class="kpis" id="a-kpis"></div>
@@ -225,6 +248,7 @@ async function vistaAnalisis(el) {
       : '<tbody><tr><td class="sub">Sin alertas en este rango.</td></tr></tbody>';
   }
   ['a-ini', 'a-fin', 'a-res', 'a-fr'].forEach(id => ($(id).onchange = aplicar));
+  $('a-actualizar').onclick = () => vistaAnalisis(el, true);
   $('a-limpiar').onclick = () => { $('a-ini').value = semanas[0]; $('a-fin').value = semanas.at(-1); $('a-res').value = ''; $('a-fr').value = ''; aplicar(); };
   aplicar();
 }
