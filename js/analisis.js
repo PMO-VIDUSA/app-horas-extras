@@ -118,9 +118,9 @@ async function vistaAnalisis(el, fresco = false) {
   const charts = {};
   const pinta = (id, cfg) => { try { charts[id]?.destroy(); } catch {} charts[id] = new Chart($(id), cfg); };
   Chart.defaults.animation = false;   // redibujar sin animaciones: cada filtro responde al instante
-  Chart.defaults.color = '#8a8f98'; Chart.defaults.borderColor = 'rgba(255,255,255,.08)';
+  Chart.defaults.color = '#898989'; Chart.defaults.borderColor = '#2e2e2e';
   Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
-  const LIMA = '#e4f222', TENUE = 'rgba(228,242,34,.28)';
+  const LIMA = '#3ecf8e', TENUE = 'rgba(62,207,142,.28)';
 
   function barH(id, pares, sel, onClick) {
     pinta(id, {
@@ -168,7 +168,7 @@ async function vistaAnalisis(el, fresco = false) {
     const porSem = new Map(); rs.forEach(f => porSem.set(f.semana, (porSem.get(f.semana) || 0) + f.hrs_extra));
     const sems = semanas.filter(s => s >= ini && s <= fin);
     pinta('a-tend', { type: 'line', data: { labels: sems, datasets: [{ label: 'Horas extra', data: sems.map(s => r2(porSem.get(s) || 0)),
-      borderColor: LIMA, backgroundColor: 'rgba(228,242,34,.10)', fill: true, tension: .25, pointRadius: 2 }] },
+      borderColor: LIMA, backgroundColor: 'rgba(62,207,142,.10)', fill: true, tension: .25, pointRadius: 2 }] },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
         scales: { y: { beginAtZero: true, title: { display: true, text: 'horas extra' } } } } });
 
@@ -217,7 +217,7 @@ async function vistaAnalisis(el, fresco = false) {
       porDia.filter(enFiltro).forEach(f => { const x = d[f.dia - 1]; x.extra += f.hrs_extra; x.jor += f.jornadas; x.con += f.con_extra; });
       const totD = d.reduce((a, x) => a + x.extra, 0) || 1;
       pinta('a-dia-g', { type: 'bar', data: { labels: DIAS_N, datasets: [{ data: d.map(x => r2(x.extra)),
-        backgroundColor: d.map((x, i) => (i >= 5 ? '#8b5cf6' : LIMA)), borderRadius: 3, maxBarThickness: 36 }] },
+        backgroundColor: d.map((x, i) => (i >= 5 ? '#006239' : LIMA)), borderRadius: 3, maxBarThickness: 36 }] },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: {
           label: c => { const x = d[c.dataIndex]; return [`${n1(x.extra)} h extra (${(x.extra / totD * 100).toFixed(1)}%)`,
             `${x.jor ? r2(x.extra / x.jor) : 0} h por jornada · ${x.jor ? (x.con / x.jor * 100).toFixed(0) : 0}% con extra`]; } } } },
