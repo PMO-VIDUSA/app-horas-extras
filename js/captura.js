@@ -79,7 +79,35 @@ async function vistaCaptura(el) {
       st.filas = await leerTodo(() => supabaseClient.from('registros')
         .select('*, operadores(nombre)').eq('fecha', st.fecha).order('no_empleado'));
     } catch (e) { estado(''); toast('Error: ' + e.message, 'err'); return; }
+    st.filas.sort(porFraccionamiento);
     estado(''); pintarCandado(); pintarTabla();
+  }
+
+  // Orden: por fraccionamiento (A-Z, los vacíos al final) y dentro de cada uno por nombre.
+  // Se ordena al cargar el día, no al editar, para que la fila no brinque mientras se captura.
+  const cmp = (a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' });
+  function porFraccionamiento(a, b) {
+    const fa = (a.fraccionamientos || '').trim(), fb = (b.fraccionamientos || '').trim();
+    if (!fa !== !fb) return fa ? -1 : 1;
+    return cmp(fa, fb) || cmp(a.operadores?.nombre || '', b.operadores?.nombre || '');
+  }
+
+  // Fraccionamiento y residente se replican a los días siguientes de la misma semana (p. ej. lo que se
+  // pone el jueves queda hasta el miércoles). Solo se pisan los días vacíos o con el mismo valor anterior:
+  // si un día ya tenía otro frente a propósito, se respeta.
+  async function replicarSemana(r, c, anterior, valor) {
+    const sig = mapa.get(st.semana).filter(f => f > st.fecha);
+    if (!sig.length) return;
+    const { data, error } = await supabaseClient.from('registros').select(`id, ${c}`)
+      .eq('no_empleado', r.no_empleado).in('fecha', sig);
+    if (error) return toast('No se replicó a los días siguientes: ' + error.message, 'err');
+    const ant = (anterior || '').trim();
+    const ids = data.filter(x => { const v = (x[c] || '').trim(); return v === '' || v === ant; })
+      .filter(x => (x[c] || null) !== valor).map(x => x.id);
+    if (!ids.length) return;
+    const { error: e2 } = await supabaseClient.from('registros').update({ [c]: valor }).in('id', ids);
+    if (e2) return toast('No se replicó a los días siguientes: ' + e2.message, 'err');
+    toast(`${c === 'residente' ? 'Residente' : 'Fraccionamiento'} aplicado también a ${ids.length} día${ids.length > 1 ? 's' : ''} siguiente${ids.length > 1 ? 's' : ''} de la semana.`);
   }
 
   const selOpts = (lista, v) => `<option value=""></option>` + lista.map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('');
@@ -126,7 +154,10 @@ async function vistaCaptura(el) {
     const { data, error } = await supabaseClient.from('registros').update(patch).eq('id', id)
       .select('*, operadores(nombre)').single();
     if (error) { estado('Error al guardar', 'err'); toast('No se guardó: ' + error.message, 'err'); tr.outerHTML = filaHtml(r); return; }
+    const antes = { fraccionamientos: r.fraccionamientos, residente: r.residente };
     Object.assign(r, data);
+    for (const c of ['fraccionamientos', 'residente'])
+      if (c in patch && (antes[c] || null) !== (r[c] || null)) replicarSemana(r, c, antes[c], r[c] || null);
     tr.outerHTML = filaHtml(r);
     $('c-info').textContent = `${st.filas.filter(x => x.asistencia).length} de ${st.filas.length} capturados`;
     estado('Guardado ✓', 'ok'); clearTimeout(guardar._t); guardar._t = setTimeout(() => estado(''), 1500);
