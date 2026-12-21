@@ -14,18 +14,18 @@ function tarjeta(html) {
   $app().innerHTML = `<div class="auth-wrap">
     <section class="portada">${marca}
       <div class="titular"><span class="etiqueta">Operadores de maquinaria</span>
-      <h2>Control de <br>horas extras<span>.</span></h2></div>
+      <h2>Control de <br>horas <span>extras</span></h2></div>
       <svg class="obra" viewBox="0 0 640 322" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
         <g opacity=".28" stroke-dasharray="5 6"><path d="M0 56h640M0 248h640M123 0v322M476 0v322M14 293h611"/><circle cx="466" cy="56" r="110"/></g>
-        <path d="M0 274l85-44 70 21 42-18 80 26 90-38 35 21 114-55 124 41v65H0" fill="#142736" stroke="none"/>
-        <g stroke="#ffbd55" fill="#172735">
-          <path d="M295 189 355 85 466 25l17 8-4 22-103 61-52 91Z" fill="#e99428"/>
-          <path d="m464 41 15-8 51 170-12 13-33-88Z" fill="#ffb744"/>
+        <path d="M0 274l85-44 70 21 42-18 80 26 90-38 35 21 114-55 124 41v65H0" fill="#11271e" stroke="none"/>
+        <g stroke="#74dc92" fill="#142620">
+          <path d="M295 189 355 85 466 25l17 8-4 22-103 61-52 91Z" fill="#279a50"/>
+          <path d="m464 41 15-8 51 170-12 13-33-88Z" fill="#3ecf6e"/>
           <path d="m519 200 13 1-2 35-23 17-60-1 25-13 28-37Z"/>
           <path d="m477 47 33 41 15 98M341 94l105-61M311 168l37-75" stroke-width="5"/>
-          <path d="M95 223v-43l13-13h113l17-55h65l20 64v47Z" fill="#ffb744"/>
-          <path d="M226 200v-29l17-54h56l18 60v23Z" fill="#142535"/>
-          <path d="M265 117v82m-37-26h86M123 182h45m-45 7h45m-45 7h45M93 210h230" stroke="#845622"/>
+          <path d="M95 223v-43l13-13h113l17-55h65l20 64v47Z" fill="#3ecf6e"/>
+          <path d="M226 200v-29l17-54h56l18 60v23Z" fill="#0b1612"/>
+          <path d="M265 117v82m-37-26h86M123 182h45m-45 7h45m-45 7h45M93 210h230" stroke="#174f32"/>
           <path d="M148 223h125v16H148Z"/>
           <rect x="85" y="237" width="264" height="55" rx="27"/>
           <rect x="93" y="245" width="248" height="39" rx="20"/>
