@@ -4,10 +4,14 @@ const errMsg = (id, e) => { const p = document.getElementById(id); if (p) { p.cl
 const okMsg = (id, t) => { const p = document.getElementById(id); if (p) { p.className = 'msg ok'; p.textContent = t; } };
 
 // ===== Operadores =====
-async function vistaOperadores(el) {
+async function vistaOperadores(el, destino) {
   el.innerHTML = '<p class="cargando">Cargando…</p>';
-  // Personal POR SEMANA: lo que se carga hoy vale para la semana Vidusa (jueves a miércoles) en la que cae hoy.
-  const hoy = hoyIso(), semKey = semanaVidusa(hoy), ini = inicioSemanaVidusa(hoy), finS = sumaDias(ini, 6);
+  const actual = inicioSemanaVidusa(hoyIso());
+  const siguiente = sumaDias(actual, 7);
+  const futura = destino === siguiente;
+  const ini = futura ? siguiente : actual;
+  const semKey = semanaVidusa(ini);
+  const numero = semKey.slice(-2);
   let ops, enSemana;
   try {
     const [o, s] = await Promise.all([
@@ -17,9 +21,20 @@ async function vistaOperadores(el) {
     ops = o; enSemana = new Set(s.map(x => x.no_empleado));
   } catch (e) { el.innerHTML = `<p class="msg err">${esc(e.message)}. ¿Ya se corrió supabase/personal_semana.sql?</p>`; return; }
   let buscar = '', soloSemana = false;
-  const leyenda = `<div class="aviso-semana"><span>Semana Vidusa <b>${esc(semKey.slice(-2))}</b> (${esc(semKey)})</span>
-      <span>Hoy ${fmtLarga(hoy)} · del ${diaSemana(ini)} ${fmtLarga(ini)} al ${diaSemana(finS)} ${fmtLarga(finS)}</span>
-      <span class="sub">El personal que cargues o agregues ahora es el de ESTA semana: solo ellos aparecen en Captura.</span></div>`;
+  const leyenda = `<section class="periodo">
+    <h2>Semana de carga</h2>
+    <div role="group" aria-label="Semana Vidusa de destino">
+      ${[actual, siguiente].map(fecha => `<button data-inicio="${fecha}" aria-pressed="${ini === fecha}">
+        <span>${fecha === actual ? 'Esta semana' : 'Próxima semana'}</span>
+        <strong>Semana Vidusa ${semanaVidusa(fecha).slice(-2)}</strong>
+        <small>Jue ${fmtLarga(fecha)} – Mié ${fmtLarga(sumaDias(fecha,6))}</small>
+      </button>`).join('')}
+    </div>
+    <p role="status">${futura
+      ? `Al abrir Captura el jueves ${fmtLarga(ini)}, aparecerá esta lista. Se conservan la lista actual y los datos de empleados ya registrados.`
+      : 'El personal que agregues aparecerá en Captura para la semana en curso.'}</p>
+  </section>`;
+  const opcionesCatalogo = { onConflict: 'no_empleado', ignoreDuplicates: futura };
   const agregarASemana = async nos => {
     for (let i = 0; i < nos.length; i += 300) {
       const { error } = await supabaseClient.from('operadores_semana')
@@ -31,13 +46,14 @@ async function vistaOperadores(el) {
 
   el.innerHTML = `
     ${leyenda}
+    <div class="cargas">
     <div class="card">
       <h2>Cargar personal desde Excel</h2>
       <p class="hint">Columnas: <b>No. empleado</b> (o <b>clave_empleado</b>), <b>Nombre</b> (o la columna de junto al número) y <b>Proveedor</b> (opcional: Vidusa, TMR o MAQRO). Las demás se ignoran.
         Todos los del archivo quedan como personal de la semana ${esc(semKey.slice(-2))}; si subes varios archivos (p. ej. por área), se suman.</p>
       <input type="file" id="o-file" accept=".xlsx,.xls,.csv">
       <label class="chk"><input type="checkbox" id="o-desact"> Quitar de la semana ${esc(semKey.slice(-2))} a quien NO esté en este archivo</label>
-      <button class="primary" id="o-subir">Importar</button>
+      <button class="primary" id="o-subir">Importar a semana ${numero}</button>
       <p id="o-msg" class="msg"></p>
     </div>
     <div class="card">
@@ -47,13 +63,20 @@ async function vistaOperadores(el) {
         <input id="o-no" type="number" placeholder="No. empleado" required>
         <input id="o-nom" placeholder="Nombre completo" required>
         <select id="o-prov"><option value=""></option>${PROVEEDORES.map(p => `<option>${p}</option>`).join('')}</select>
-        <button class="primary">Agregar</button>
+        <button class="primary">Agregar a semana ${numero}</button>
       </form>
+    </div>
     </div>
     <div class="bar"><input id="o-buscar" type="search" placeholder="Buscar">
       <label class="chk"><input type="checkbox" id="o-solo"> Solo los de la semana ${esc(semKey.slice(-2))}</label><span class="info" id="o-info"></span></div>
     <div class="tabla-wrap"><table class="grid" id="o-tabla"></table></div>`;
-  const $ = id => document.getElementById(id);
+  const $ = id => el.querySelector('#' + id);
+  el.querySelectorAll('[data-inicio]').forEach(btn => {
+    btn.onclick = () => {
+      if (el.getAttribute("aria-busy") === "true") return;
+      if (btn.dataset.inicio !== ini) vistaOperadores(el, btn.dataset.inicio);
+    };
+  });
 
   function pintar() {
     const q = buscar.toLowerCase();
@@ -67,6 +90,7 @@ async function vistaOperadores(el) {
         <td><select data-c="proveedor"><option value=""></option>${PROVEEDORES.map(p => `<option${o.proveedor === p ? ' selected' : ''}>${p}</option>`).join('')}</select></td>
         <td><input type="checkbox" data-c="semana"${enSemana.has(o.no_empleado) ? ' checked' : ''}></td>
         <td><input type="checkbox" data-c="activo"${o.activo ? ' checked' : ''}></td></tr>`).join('')}</tbody>`;
+    if (futura) $('o-tabla').querySelectorAll('[data-c]:not([data-c="semana"])').forEach(c => c.disabled = true);
   }
   pintar();
   $('o-buscar').oninput = e => { buscar = e.target.value.trim(); pintar(); };
@@ -92,17 +116,25 @@ async function vistaOperadores(el) {
     if (error) { toast(error.message, 'err'); return; }
     ops.find(o => o.no_empleado === no)[c] = valor; pintar(); toast('Guardado');
   });
-  $('o-form').onsubmit = async e => {
-    e.preventDefault();
-    const fila = { no_empleado: Number($('o-no').value), nombre: $('o-nom').value.trim().toUpperCase(), proveedor: $('o-prov').value || null, activo: true };
-    const { error } = await supabaseClient.from('operadores').upsert(fila, { onConflict: 'no_empleado' });
-    if (error) return toast(error.message, 'err');
-    try { await agregarASemana([fila.no_empleado]); } catch (err) { return toast(err.message, 'err'); }
-    toast('Operador agregado'); vistaOperadores(el);
+  const guardar = async fn => {
+    el.inert = true;
+    el.setAttribute("aria-busy", "true");
+    try { await fn(); } finally { el.inert = false; el.removeAttribute("aria-busy"); }
   };
-  $('o-subir').onclick = () => conBoton($('o-subir'), 'Importando…', async () => {
+  $('o-form').onsubmit = e => {
+    e.preventDefault();
+    return guardar(async () => {
+      const fila = { no_empleado: Number($('o-no').value), nombre: $('o-nom').value.trim().toUpperCase(), proveedor: $('o-prov').value || null, activo: true };
+      const { error } = await supabaseClient.from('operadores').upsert(fila, opcionesCatalogo);
+      if (error) return toast(error.message, 'err');
+      try { await agregarASemana([fila.no_empleado]); } catch (err) { return toast(err.message, 'err'); }
+      toast(`Operador agregado a la semana ${numero}`); vistaOperadores(el, ini);
+    });
+  };
+  $('o-subir').onclick = () => guardar(() => conBoton($('o-subir'), 'Importando…', async () => {
     try {
       const f = $('o-file').files[0]; if (!f) throw new Error('Elige un archivo.');
+      const reemplazar = $('o-desact').checked;
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
       // Se lee como tabla (filas x columnas) para aceptar el Excel tal como sale de nómina:
       // número en «No. empleado» o «clave_empleado»; nombre en «Nombre» o, si esa columna no tiene encabezado,
@@ -131,12 +163,12 @@ async function vistaOperadores(el) {
       if (!mapa.size) throw new Error('No encontré filas válidas. Revisa que haya número de empleado y nombre.');
       const lista = [...mapa.values()];
       for (let i = 0; i < lista.length; i += 300) {
-        const { error } = await supabaseClient.from('operadores').upsert(lista.slice(i, i + 300), { onConflict: 'no_empleado' });
+        const { error } = await supabaseClient.from('operadores').upsert(lista.slice(i, i + 300), opcionesCatalogo);
         if (error) throw error;
       }
       await agregarASemana(lista.map(x => x.no_empleado));
       let quitados = 0;
-      if ($('o-desact').checked) {
+      if (reemplazar) {
         const faltan = [...enSemana].filter(n => !mapa.has(n));
         for (let i = 0; i < faltan.length; i += 200) {
           const { error } = await supabaseClient.from('operadores_semana').delete().eq('semana', semKey).in('no_empleado', faltan.slice(i, i + 200));
@@ -144,9 +176,9 @@ async function vistaOperadores(el) {
         }
         quitados = faltan.length;
       }
-      toast(`${lista.length} en la semana ${semKey.slice(-2)}${quitados ? `, ${quitados} quitados` : ''}`); vistaOperadores(el);
+      toast(`${lista.length} en la semana ${semKey.slice(-2)}${quitados ? `, ${quitados} quitados` : ''}`); vistaOperadores(el, ini);
     } catch (e) { errMsg('o-msg', e); }
-  });
+  }));
 }
 
 // ===== Semanas vidusa =====

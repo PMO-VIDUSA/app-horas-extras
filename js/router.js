@@ -9,7 +9,7 @@ const MSG_CONFIRM_EXPIRADO = 'Ese link de confirmación ya expiró o ya se usó.
 const $app = () => document.getElementById('app');
 
 // ---------- Vistas de acceso ----------
-const marca = `<span class="marca"><svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true"><path fill="currentColor" d="M0 3h9l8 15L25 3h9L19 30h-4Z"/><path fill="currentColor" d="M12 3h10l-5 10Z"/></svg>VIDUSA</span>`;
+const marca = `<span class="marca"><img src="vidusa-logo.jpeg" width="38" height="34" alt="">VIDUSA</span>`;
 function tarjeta(html) {
   $app().innerHTML = `<div class="auth-wrap">
     <section class="portada">${marca}
@@ -19,10 +19,21 @@ function tarjeta(html) {
         <g opacity=".28" stroke-dasharray="5 6"><path d="M0 56h640M0 248h640M123 0v322M476 0v322M14 293h611"/><circle cx="466" cy="56" r="110"/></g>
         <path d="M0 274l85-44 70 21 42-18 80 26 90-38 35 21 114-55 124 41v65H0" fill="#11271e" stroke="none"/>
         <g stroke="#74dc92" fill="#142620">
-          <path d="M295 189 355 85 466 25l17 8-4 22-103 61-52 91Z" fill="#279a50"/>
-          <path d="m464 41 15-8 51 170-12 13-33-88Z" fill="#3ecf6e"/>
-          <path d="m519 200 13 1-2 35-23 17-60-1 25-13 28-37Z"/>
-          <path d="m477 47 33 41 15 98M341 94l105-61M311 168l37-75" stroke-width="5"/>
+          <g class="pluma">
+            <path d="M295 189 355 85 466 25l17 8-4 22-103 61-52 91Z" fill="#279a50"/>
+            <path d="M341 94l105-61M311 168l37-75" stroke-width="5"/>
+            <circle cx="364" cy="99" r="6"/>
+            <g class="brazo">
+              <path d="m464 41 15-8 51 170-12 13-33-88Z" fill="#3ecf6e"/>
+              <path d="m477 47 33 41 15 98" stroke-width="5"/>
+              <circle cx="470" cy="43" r="6"/>
+              <g class="cucharon">
+                <path class="carga" fill="#82b792" stroke="none" d="M448 252l20-22 16 3 16-12 5 27Z"/>
+                <path d="m519 200 13 1-2 35-23 17-60-1 25-13 28-37Z"/>
+                <circle cx="519" cy="208" r="4"/>
+              </g>
+            </g>
+          </g>
           <path d="M95 223v-43l13-13h113l17-55h65l20 64v47Z" fill="#3ecf6e"/>
           <path d="M226 200v-29l17-54h56l18 60v23Z" fill="#0b1612"/>
           <path d="M265 117v82m-37-26h86M123 182h45m-45 7h45m-45 7h45M93 210h230" stroke="#174f32"/>
@@ -30,9 +41,11 @@ function tarjeta(html) {
           <rect x="85" y="237" width="264" height="55" rx="27"/>
           <rect x="93" y="245" width="248" height="39" rx="20"/>
           ${[114,154,194,234,274,314].map(x => `<circle cx="${x}" cy="265" r="14"/><circle cx="${x}" cy="265" r="4"/>`).join('')}
-          <circle cx="470" cy="43" r="6"/><circle cx="364" cy="99" r="6"/>
         </g>
-        <path d="M32 293h563m-220 0 38-24 37 4 36-14 63 34" opacity=".6"/>
+        <path d="M32 293h590M369 293l40-19 35 3 30-8 40 24m18 0 35-15 22 3 25 12" opacity=".6"/>
+        <g fill="#82b792" stroke="none" class="descarga-tierra">
+          ${[0,1,2,3,4,5,6,7].map(i => `<circle cx="${567+i%3*4}" cy="245" r="${2+i%3}" style="--dx:${i*5-18}px;--retardo:${i*.045}s"/>`).join('')}
+        </g>
       </svg>
     </section><div class="card auth">${html}</div></div>`;
 }

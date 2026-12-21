@@ -88,6 +88,8 @@ table.grid { border-collapse:separate; border-spacing:0; width:100%; }
 .grid td input:hover,.grid td select:hover { border-color:var(--smoke); }
 .grid td input:focus,.grid td select:focus { border-color:var(--brand); background:var(--void); }
 .grid td input:disabled { opacity:.25; }
+#o-tabla :is(input,select):disabled { opacity:1; color:var(--mist); }
+#o-tabla tr.inactivo { opacity:.76; }
 #c-tabla td :is(input,select):disabled { opacity:.78; }
 #c-tabla button[data-editar] { font-size:12px; padding:4px 8px; }
 #c-tabla tr:has(select:enabled) { background:var(--graphite); }
@@ -125,10 +127,20 @@ table.grid { border-collapse:separate; border-spacing:0; width:100%; }
 }
 
 /* ---- Leyenda de semana Vidusa (Operadores) ---- */
-.aviso-semana { display:flex; flex-wrap:wrap; gap:4px 18px; align-items:baseline; margin:0 0 16px; padding:14px 18px;
-  border:1px solid var(--forest); border-radius:0; background:rgba(0,98,57,.14); color:var(--mist); }
-.aviso-semana b { color:var(--brand); font-size:18px; font-weight:500; }
-.aviso-semana .sub { flex-basis:100%; color:var(--fog); font-size:13px; }
+.periodo { margin:16px 0; }
+.periodo h2 { font-size:18px; margin-bottom:10px; }
+.periodo [role=group],.cargas { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.periodo button { text-align:left; position:relative; display:grid; gap:5px; padding:14px 18px; background:var(--carbon); }
+.periodo button span { font:12px var(--mono); text-transform:uppercase; letter-spacing:.06em; color:var(--fog); }
+.periodo strong { font-size:20px; font-weight:600; }
+.periodo small { font:13px var(--mono); color:var(--mist); }
+.periodo button[aria-pressed=true] { background:#173b28; border-color:var(--brand); box-shadow:inset 4px 0 var(--brand); }
+.periodo [aria-pressed=true] span { color:var(--brand); }
+.periodo [aria-pressed=true]::after { content:"\2713"; position:absolute; top:14px; right:16px; color:var(--brand); font-size:20px; }
+.periodo p { margin:10px 0; color:var(--mist); }
+.cargas .card { margin:0 0 10px; max-width:none; min-width:0; }
+.cargas input,.cargas select { max-width:100%; }
+@media(max-width:760px) { .periodo [role=group],.cargas { grid-template-columns:1fr; gap:8px; } }
 
 /* ---- Descargar: dias festivos de la semana ---- */
 .festivos-sel { border:1px solid var(--graphite); border-radius:0; padding:10px 16px 6px; margin:4px 0 14px; }
@@ -156,22 +168,47 @@ table.grid caption { caption-side:top; text-align:left; padding:0 0 8px; color:v
 .vacio-semana { padding:28px 18px !important; color:var(--mist); font-size:14px; text-align:center; }
 /* Identidad de Asignación de DTUs */
 body { color:var(--paper); }
-h1,h2,.card h2,.top strong { font-weight:800; font-style:italic; letter-spacing:-.01em; }
-button.primary,.dia.on { background:var(--brand); color:var(--emerald); border-color:transparent; font-weight:700; }
-button.primary { padding:10px 18px; font:italic 800 14px var(--font); }
+h1,h2,.card h2,.top strong { font-weight:600; font-style:italic; letter-spacing:-.01em; }
+button.primary,.dia.on { background:var(--brand); color:var(--emerald); border-color:transparent; font-weight:600; }
+button.primary { padding:10px 18px; font:italic 600 14px var(--font); }
 button.primary:hover:not(:disabled),.dia.on:hover:not(:disabled) { background:#62df8d; color:var(--emerald); border-color:transparent; }
 :focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
-.marca { display:inline-flex; gap:8px; align-items:center; font:italic 900 18px var(--font); letter-spacing:.04em; }
-.marca svg { color:var(--brand); }
+.marca { display:inline-flex; gap:8px; align-items:center; font:600 19px var(--font); letter-spacing:.12em; }
 .auth-wrap { grid-template-columns:minmax(0,1fr) clamp(420px,40vw,600px); place-items:stretch; padding:0; }
 .portada { display:flex; flex-direction:column; padding:28px; border-right:2px solid var(--line);
   background:radial-gradient(90% 70% at 70% 60%,#15301f,transparent 65%),
     linear-gradient(var(--graphite) 1px,transparent 1px) 0 0/80px 80px,
     linear-gradient(90deg,var(--graphite) 1px,transparent 1px) 0 0/80px 80px,#0a1611; }
 .obra { width:100%; height:clamp(220px,44vh,560px); margin:auto; color:var(--line); }
+.carga,.descarga-tierra circle { opacity:0; }
+/* Los pivotes usan las coordenadas del dibujo. */
+@media (prefers-reduced-motion: no-preference) {
+  .obra :is(.pluma,.brazo,.cucharon) { animation:excavar 7s ease-in-out infinite; }
+  .pluma { transform-origin:307px 190px; --bajar:7deg; --recoger:5deg; --subir:-5deg; --volcar:-5deg; }
+  .brazo { transform-origin:470px 43px; --bajar:-10deg; --recoger:6deg; --subir:14deg; --volcar:-15deg; }
+  .cucharon { transform-origin:519px 208px; --bajar:-12deg; --recoger:25deg; --subir:28deg; --volcar:-45deg; }
+  .carga { animation:llenar 7s linear infinite; }
+  .descarga-tierra circle { animation:verter 7s var(--retardo) linear infinite; }
+  @keyframes llenar {
+    0%,30%,79%,100% { opacity:0; }
+    40%,72% { opacity:1; }
+  }
+  @keyframes verter {
+    0%,74% { opacity:0; transform:translate(0,0); }
+    75%,80% { opacity:1; }
+    82%,100% { opacity:0; transform:translate(var(--dx),36px); }
+  }
+  @keyframes excavar {
+    0%,100% { transform:rotate(0); }
+    30% { transform:rotate(var(--bajar)); }
+    47% { transform:rotate(var(--recoger)); }
+    58% { transform:rotate(var(--subir)); }
+    74%,81% { transform:rotate(var(--volcar)); }
+  }
+}
 .titular { order:1; text-transform:uppercase; }
 .etiqueta,.seccion span,.grid th,.auth label { font:500 12px var(--mono); letter-spacing:.05em; text-transform:uppercase; color:var(--fog); }
-.titular h2 { margin-top:14px; font:italic 900 clamp(40px,6.2vw,96px)/.93 var(--font); letter-spacing:-.035em; }
+.titular h2 { margin-top:14px; font:italic 500 clamp(40px,5.9vw,90px)/1.02 var(--font); letter-spacing:-.02em; }
 .titular h2 span { color:var(--brand); }
 .card.auth { align-self:center; background:none; border:none; max-width:none; padding:32px clamp(28px,5vw,64px); }
 .auth h1 { font-size:clamp(34px,3.4vw,54px); line-height:1; margin-bottom:14px; }
@@ -183,7 +220,7 @@ button.primary:hover:not(:disabled),.dia.on:hover:not(:disabled) { background:#6
 .top .marca,.top strong,.who { display:flex; align-items:center; padding:10px 16px; }
 .top strong { text-transform:uppercase; border-right:1px solid var(--smoke); font-size:15px; }
 .top nav { display:flex; flex:1; overflow-x:auto; }
-.tab { display:flex; gap:8px; align-items:center; white-space:nowrap; padding:0 18px; min-height:54px; border:0; border-right:1px solid var(--graphite); text-transform:uppercase; letter-spacing:.05em; color:var(--fog); font-weight:700; }
+.tab { display:flex; gap:8px; align-items:center; white-space:nowrap; padding:0 18px; min-height:54px; border:0; border-right:1px solid var(--graphite); text-transform:uppercase; letter-spacing:.05em; color:var(--fog); font-weight:600; }
 .tab.on { color:var(--paper); box-shadow:inset 0 -4px var(--brand); }
 .who { gap:12px; font-size:13px; border-left:1px solid var(--smoke); overflow-wrap:anywhere; max-width:30%; }
 .seccion { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 18px; padding:14px 20px; border-bottom:1px solid var(--smoke); }
@@ -196,8 +233,9 @@ main { padding:4px 20px 32px; }
 @media(max-width:900px) {
   .auth-wrap { grid-template-columns:100%; align-content:center; }
   .portada { padding:20px 28px; border:0; border-bottom:2px solid var(--line); }
-  .obra,.etiqueta,.titular br,.top strong { display:none; }
-  .titular h2 { font-size:24px; }
+  .etiqueta,.titular br,.top strong { display:none; }
+  .obra { height:clamp(100px,18vh,180px); }
+  .titular h2 { font-size:clamp(18px,5.5vw,24px); }
 
   .card.auth,.portada { max-width:520px; justify-self:center; width:100%; padding:24px; }
   .top { flex-wrap:wrap; }
