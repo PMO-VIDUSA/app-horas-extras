@@ -1,0 +1,130 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 380" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#a0f192"/><stop offset=".32" stop-color="#45d779"/><stop offset="1" stop-color="#158956"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".35" y2="1">
+      <stop stop-color="#579481"/><stop offset="1" stop-color="#102b28"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="#ffd885"/><stop offset="1" stop-color="#ffbc43" stop-opacity="0"/></radialGradient>
+    <g id="casa" stroke="#50846c" stroke-width="1.3">
+      <path fill="#214637" d="M0 151h98v124H0z"/>
+      <path fill="#305845" d="M0 139h54v72H0z"/>
+      <path fill="#173e30" d="M54 150h44v61H54z"/>
+      <path fill="#3b6c51" d="M-1 136h56v5H-1zM54 147h45v5H54z"/>
+      <path fill="#102c27" d="M9 155h36v35H9zM64 161h24v29H64z"/>
+      <path d="M27 156v33M76 162v27M10 165h34M65 170h22"/>
+      <path fill="#335c4a" d="M0 201h98v8H0z"/>
+      <path fill="#142f27" d="M6 215h55v59H6zM70 219h19v55H70z"/>
+      <path stroke="#2c5241" d="M7 225h53M7 235h53M7 245h53M7 255h53M7 265h53"/>
+      <path stroke="#98bd8e" d="M74 244v8"/>
+      <path fill="#d0bc75" stroke="none" opacity=".72" d="M71 211h17v3H71z"/>
+      <path fill="#244e3b" d="M90 274q-3-28 5-38 8 12 4 38Z"/>
+    </g>
+    <g id="wheel" stroke="#78b795" stroke-width="2">
+      <circle r="26" fill="#081a16"/><circle r="21" fill="none" stroke="#254c3d" stroke-width="5" stroke-dasharray="4 3"/>
+      <circle r="13" fill="#275341"/><circle r="6" fill="#0b201a"/>
+      <path d="M0-10v2M0 8v2M-10 0h2M8 0h2"/>
+    </g>
+    <g id="roller" stroke="#538d70"><circle r="15" fill="#10281e"/><circle r="6" fill="#295943"/></g>
+    <g id="beacon"><rect x="-6" y="-9" width="12" height="9" rx="3" fill="#ffbc55"/><circle class="flash" cy="-6" r="24" fill="url(#light)"/></g>
+  </defs>
+  <style>
+    .soil,.rain circle,.load {opacity:0}
+    .boom {transform-origin:245px 255px;--dig:11deg;--curl:10deg;--lift:-14deg;--reach:-17deg;--dump:-17deg}
+    .stick {transform-origin:410px 90px;--dig:-20deg;--curl:2deg;--lift:10deg;--reach:-38deg;--dump:-38deg}
+    .bucket {transform-origin:457px 242px;--dig:-10deg;--curl:24deg;--lift:24deg;--reach:34deg;--dump:-32deg}
+    @media (prefers-reduced-motion:no-preference) {
+      .boom,.stick,.bucket,.truck,.tire,.soil,.load,.rain circle {animation:cycle 10s ease-in-out infinite}
+      .truck {animation-name:drive}
+      .tire {animation-name:roll;transform-box:fill-box;transform-origin:center}
+      .flash {animation:pulse 1.5s infinite}
+      .soil {animation-name:scoop}
+      .load {animation-name:fill;transform-origin:560px 236px}
+      .rain circle {animation-name:fall;animation-delay:var(--delay);animation-timing-function:ease-in}
+    }
+    @keyframes cycle {
+      0%,100% {transform:rotate(0)}
+      14% {transform:rotate(var(--dig))}
+      25% {transform:rotate(var(--curl))}
+      39%,84% {transform:rotate(var(--lift))}
+      54%,70% {transform:rotate(var(--reach))}
+      60%,65% {transform:rotate(var(--dump))}
+    }
+    @keyframes drive {0%,100%{transform:translateX(310px)} 26%,71%{transform:translateX(0)}}
+    @keyframes roll {0%,100%{transform:rotate(683deg)} 26%,71%{transform:rotate(0)}}
+    @keyframes pulse {0%,50%,100%{opacity:.1} 22%{opacity:1}}
+    @keyframes scoop {0%,15%,62%,100%{opacity:0} 23%,57%{opacity:1}}
+    @keyframes fill {0%,60%,100%{opacity:0;transform:scaleY(0)} 66%,98%{opacity:1;transform:scaleY(1)}}
+    @keyframes fall {0%,59%{opacity:0;transform:translate(0,0)} 59.2%,62%{opacity:1} 63%,100%{opacity:0;transform:translate(var(--x),66px)}}
+  </style>
+  <!-- Viviendas en serie -->
+  <path fill="#153329" d="M0 132L74 95l48 23 88-58 61 48 51-13 91 40 110-62 84 35 76-58 117 72v154H0Z"/>
+  <g opacity=".78">
+    <use href="#casa"/>
+    <use href="#casa" transform="translate(198 0) scale(-1 1)"/>
+    <use href="#casa" x="200"/>
+    <use href="#casa" transform="translate(398 0) scale(-1 1)"/>
+    <use href="#casa" x="400"/>
+    <use href="#casa" transform="translate(598 0) scale(-1 1)"/>
+    <use href="#casa" x="600"/>
+    <use href="#casa" transform="translate(798 0) scale(-1 1)"/>
+  </g>
+  <path fill="#112d23" d="M0 288l64-28 137 39 124-38 26 13 71-14 92 37 147-50 139 27v65H0Z"/>
+  <path fill="#27513c" stroke="#57966c" d="M304 339l52-13 30-18 28 4 18-7 41 25 23 9"/>
+  <path stroke="#79bd8b" stroke-width="2" d="M5 340h790"/>
+  <path stroke="#426451" stroke-dasharray="16 9" d="M46 350h708"/>
+  <!-- Articulated boom -->
+  <g stroke="#96edab" stroke-width="2" fill="#102e23">
+    <g class="boom">
+      <path fill="url(#metal)" d="M222 239l63-123 122-43 16 9-5 20-104 47-55 118Z"/>
+      <path d="M245 241l45-114 85-37" stroke="#123827" stroke-width="9"/>
+      <path d="M245 241l45-114 85-37" stroke="#a5d9be" stroke-width="3"/>
+      <circle cx="295" cy="130" r="7"/>
+      <g class="stick">
+        <path fill="url(#metal)" d="M397 88l24-8 46 164-17 5-37-90Z"/>
+        <path d="M414 100l39 38 7 91" fill="none" stroke="#adebc4" stroke-width="5"/>
+        <circle cx="410" cy="90" r="8"/>
+        <g class="bucket">
+          <path class="soil" fill="#cc9c64" stroke="none" d="M397 283l21-22 11 2 12-9 9 28Z"/>
+          <path d="M395 285l28-11 21-37 23-2 2 30-16 22-44 3Z" fill="#204935"/>
+          <path d="M412 285l37-4 14-18" fill="none" stroke="#5b9a75"/>
+          <circle cx="457" cy="242" r="5"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <!-- Cab and tracks -->
+  <rect x="104" y="264" width="120" height="28" fill="#203e34"/>
+  <rect x="44" y="284" width="239" height="54" rx="27" fill="#081b16" stroke="#7ab296" stroke-width="3"/>
+  <rect x="50" y="290" width="227" height="42" rx="21" stroke="#355c47" stroke-width="6" stroke-dasharray="6 5" fill="none"/>
+  <g transform="translate(72 311)" stroke-width="2"><use href="#roller"/><use href="#roller" x="37"/><use href="#roller" x="74"/><use href="#roller" x="111"/><use href="#roller" x="148"/><use href="#roller" x="185"/></g>
+  <path fill="url(#metal)" stroke="#94eca7" stroke-width="2" d="M43 268v-52l12-18h101l16-61h70l21 66v65Z"/>
+  <path fill="url(#glass)" stroke="#0b3827" stroke-width="5" d="M157 235v-34l18-55h61l19 58v31Z"/>
+  <path stroke="#123f31" stroke-width="5" d="M204 148v87M47 250h214M69 213h44m-44 8h44m-44 8h44M164 135h82"/>
+  <path fill="#caffde" opacity=".28" d="M183 150h18l-39 65v-12ZM214 150h10l-43 81h-11Z"/>
+  <use href="#beacon" x="179" y="132"/>
+  <path stroke="#e7ffe7" stroke-width="5" d="M227 135h12"/>
+  <g class="truck">
+    <path fill="#142e26" stroke="#75ac92" stroke-width="2" d="M500 280h264v32H500z"/>
+    <path fill="url(#metal)" stroke="#acf2bf" stroke-width="2" d="M673 289v-88h59l22 52 18 8v42h-24l-12-14Z"/>
+    <path fill="url(#glass)" stroke="#0c3026" stroke-width="4" d="M686 212h40l15 39h-55Z"/>
+    <path stroke="#155535" stroke-width="4" d="M688 263h13m49 8h20m-20 7h20"/>
+    <use href="#beacon" x="691" y="198"/>
+    <path stroke="#fff2bd" stroke-width="7" d="M760 292h9"/>
+    <path class="load" fill="#cc9c64" d="M497 232l27-12 21-13 33 8 16-4 46 22Z"/>
+    <path fill="#245741" stroke="#8fe4a9" stroke-width="3" d="M486 225h164l15-35h67v8h-61l-18 85H519Z"/>
+    <path stroke="#68bd8c" stroke-width="6" d="M514 235h128m-117 2 17 35m11-35 15 35m13-35 12 35m15-35 10 35m18-35-2 35"/>
+    <g transform="translate(542 313)"><use class="tire" href="#wheel"/></g>
+    <g transform="translate(602 313)"><use class="tire" href="#wheel"/></g>
+    <g transform="translate(712 313)"><use class="tire" href="#wheel"/></g>
+  </g>
+  <g class="rain" fill="#e6bd80">
+    <circle cx="540" cy="161" r="5" style="--delay:0s;--x:-8px"/>
+    <circle cx="546" cy="161" r="4" style="--delay:.06s;--x:13px"/>
+    <circle cx="542" cy="161" r="6" style="--delay:.11s;--x:2px"/>
+    <circle cx="541" cy="161" r="4" style="--delay:.16s;--x:-13px"/>
+    <circle cx="545" cy="161" r="4" style="--delay:.22s;--x:8px"/>
+    <circle cx="543" cy="161" r="3" style="--delay:.3s;--x:-4px"/>
+  </g>
+</svg>

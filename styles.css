@@ -180,32 +180,6 @@ button.primary:hover:not(:disabled),.dia.on:hover:not(:disabled) { background:#6
     linear-gradient(var(--graphite) 1px,transparent 1px) 0 0/80px 80px,
     linear-gradient(90deg,var(--graphite) 1px,transparent 1px) 0 0/80px 80px,#0a1611; }
 .obra { width:100%; height:clamp(220px,44vh,560px); margin:auto; color:var(--line); }
-.carga,.descarga-tierra circle { opacity:0; }
-/* Los pivotes usan las coordenadas del dibujo. */
-@media (prefers-reduced-motion: no-preference) {
-  .obra :is(.pluma,.brazo,.cucharon) { animation:excavar 7s ease-in-out infinite; }
-  .pluma { transform-origin:307px 190px; --bajar:7deg; --recoger:5deg; --subir:-5deg; --volcar:-5deg; }
-  .brazo { transform-origin:470px 43px; --bajar:-10deg; --recoger:6deg; --subir:14deg; --volcar:-15deg; }
-  .cucharon { transform-origin:519px 208px; --bajar:-12deg; --recoger:25deg; --subir:28deg; --volcar:-45deg; }
-  .carga { animation:llenar 7s linear infinite; }
-  .descarga-tierra circle { animation:verter 7s var(--retardo) linear infinite; }
-  @keyframes llenar {
-    0%,30%,79%,100% { opacity:0; }
-    40%,72% { opacity:1; }
-  }
-  @keyframes verter {
-    0%,74% { opacity:0; transform:translate(0,0); }
-    75%,80% { opacity:1; }
-    82%,100% { opacity:0; transform:translate(var(--dx),36px); }
-  }
-  @keyframes excavar {
-    0%,100% { transform:rotate(0); }
-    30% { transform:rotate(var(--bajar)); }
-    47% { transform:rotate(var(--recoger)); }
-    58% { transform:rotate(var(--subir)); }
-    74%,81% { transform:rotate(var(--volcar)); }
-  }
-}
 .titular { order:1; text-transform:uppercase; }
 .etiqueta,.seccion span,.grid th,.auth label { font:500 12px var(--mono); letter-spacing:.05em; text-transform:uppercase; color:var(--fog); }
 .titular h2 { margin-top:14px; font:italic 500 clamp(40px,5.9vw,90px)/1.02 var(--font); letter-spacing:-.02em; }
