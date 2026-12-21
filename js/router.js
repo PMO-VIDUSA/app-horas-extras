@@ -9,7 +9,33 @@ const MSG_CONFIRM_EXPIRADO = 'Ese link de confirmación ya expiró o ya se usó.
 const $app = () => document.getElementById('app');
 
 // ---------- Vistas de acceso ----------
-function tarjeta(html) { $app().innerHTML = `<div class="auth-wrap"><div class="card auth">${html}</div></div>`; }
+const marca = `<span class="marca"><svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true"><path fill="currentColor" d="M0 3h9l8 15L25 3h9L19 30h-4Z"/><path fill="currentColor" d="M12 3h10l-5 10Z"/></svg>VIDUSA</span>`;
+function tarjeta(html) {
+  $app().innerHTML = `<div class="auth-wrap">
+    <section class="portada">${marca}
+      <div class="titular"><span class="etiqueta">Operadores de maquinaria</span>
+      <h2>Control de <br>horas extras<span>.</span></h2></div>
+      <svg class="obra" viewBox="0 0 640 322" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <g opacity=".28" stroke-dasharray="5 6"><path d="M0 56h640M0 248h640M123 0v322M476 0v322M14 293h611"/><circle cx="466" cy="56" r="110"/></g>
+        <path d="M0 274l85-44 70 21 42-18 80 26 90-38 35 21 114-55 124 41v65H0" fill="#142736" stroke="none"/>
+        <g stroke="#ffbd55" fill="#172735">
+          <path d="M295 189 355 85 466 25l17 8-4 22-103 61-52 91Z" fill="#e99428"/>
+          <path d="m464 41 15-8 51 170-12 13-33-88Z" fill="#ffb744"/>
+          <path d="m519 200 13 1-2 35-23 17-60-1 25-13 28-37Z"/>
+          <path d="m477 47 33 41 15 98M341 94l105-61M311 168l37-75" stroke-width="5"/>
+          <path d="M95 223v-43l13-13h113l17-55h65l20 64v47Z" fill="#ffb744"/>
+          <path d="M226 200v-29l17-54h56l18 60v23Z" fill="#142535"/>
+          <path d="M265 117v82m-37-26h86M123 182h45m-45 7h45m-45 7h45M93 210h230" stroke="#845622"/>
+          <path d="M148 223h125v16H148Z"/>
+          <rect x="85" y="237" width="264" height="55" rx="27"/>
+          <rect x="93" y="245" width="248" height="39" rx="20"/>
+          ${[114,154,194,234,274,314].map(x => `<circle cx="${x}" cy="265" r="14"/><circle cx="${x}" cy="265" r="4"/>`).join('')}
+          <circle cx="470" cy="43" r="6"/><circle cx="364" cy="99" r="6"/>
+        </g>
+        <path d="M32 293h563m-220 0 38-24 37 4 36-14 63 34" opacity=".6"/>
+      </svg>
+    </section><div class="card auth">${html}</div></div>`;
+}
 function setMsg(id, texto, ok = false) {
   const p = document.getElementById(id); if (!p) return;
   p.textContent = texto; p.className = 'msg ' + (ok ? 'ok' : 'err');
@@ -17,8 +43,8 @@ function setMsg(id, texto, ok = false) {
 
 function renderLogin(aviso = '') {
   tarjeta(`
-    <h1>Horas Extras Operadores</h1>
-    <p class="sub">Inicia sesión con tu correo @vidusa.com</p>
+    <h1>Inicia sesión</h1>
+    <p class="sub">Usa tu correo corporativo de Vidusa.</p>
     <form id="f-login">
       <label>Correo <input type="email" id="l-correo" autocomplete="username" required placeholder="usuario@vidusa.com"></label>
       <label>Contraseña <input type="password" id="l-pass" autocomplete="current-password" required></label>
@@ -48,7 +74,6 @@ function renderRegistro() {
         <option value="">Elige tu puesto</option>
         <option value="obra">Obra</option>
         <option value="dh">DH</option>
-        <option value="pmo">PMO</option>
       </select></label>
       <label>Contraseña (mín. 8) <input type="password" id="r-pass" minlength="8" autocomplete="new-password" required></label>
       <button class="primary" type="submit">Registrarme</button>
@@ -143,15 +168,28 @@ function renderApp(vista) {
     return;
   }
   if (!permitidas.includes(vistaActual)) vistaActual = permitidas[0];   // DH arranca en Descargar
-  const tabs = permitidas
-    .map(k => `<button class="tab${k === vistaActual ? ' on' : ''}" data-v="${k}">${VISTAS[k].titulo}</button>`).join('');
+  const iconos = {
+    captura:'M9 4H5v17h14V4h-4M9 2h6v5H9zM8 14l3 3 5-6',
+    descarga:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+    operadores:'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21a8 7 0 0 1 16 0M19 5q6 4 0 7',
+    semanas:'M3 5h18v16H3zM7 3v5m10-5v5M3 11h18',
+    festivos:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z',
+    catalogos:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
+    analisis:'M4 20V9m8 11V3m8 17v-7M2 21h20',
+    historico:'M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v6l4 2',
+    usuarios:'M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6'
+  };
+  const tabs = permitidas.map(k => `<button class="tab${k === vistaActual ? ' on' : ''}" data-v="${k}" aria-current="${k === vistaActual ? 'page' : 'false'}">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${iconos[k]}"/></svg>${VISTAS[k].titulo}</button>`).join('');
   $app().innerHTML = `
     <header class="top">
-      <strong>Horas Extras Operadores</strong>
-      <nav>${tabs}</nav>
+      ${marca}<strong>Horas extras</strong>
+      <nav aria-label="Secciones">${tabs}</nav>
       <span class="who">${esc(s.nombre || s.correo)} · ${esc(PUESTOS[s.rol] || s.rol)} <button id="b-out" class="link">Salir</button></span>
     </header>
+    <div class="seccion"><h1>${vistaActual === 'captura' ? 'Captura diaria' : VISTAS[vistaActual].titulo}</h1><span>${fmtLarga(hoyIso())}</span></div>
     <main id="main"></main>`;
+  document.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => renderApp(b.dataset.v));
   document.getElementById('b-out').onclick = async () => { await Auth.logout(); renderLogin(); };
   VISTAS[vistaActual].fn(document.getElementById('main'));

@@ -12,7 +12,7 @@ App: https://app-horas-extras-three.vercel.app · Stack: HTML/JS sin build + Sup
 | **DH** | Cargar el personal de cada semana (Operadores), descargar para pagos (marcando festivos) y ver Análisis |
 | **PMO** | Todo: semanas, festivos, catálogos, usuarios, histórico y análisis; corregir semanas cerradas |
 
-Cada usuario elige su puesto al registrarse (solo correos @vidusa.com, confirmados por correo). Un PMO lo puede cambiar en Usuarios.
+Cada usuario elige Obra o DH al registrarse (solo correos @vidusa.com, confirmados por correo). Un PMO lo puede cambiar en Usuarios.
 Las mismas reglas viven en la base (RLS y triggers): no dependen de la pantalla.
 
 ## Reglas de horas (en la base)
@@ -32,6 +32,14 @@ Las mismas reglas viven en la base (RLS y triggers): no dependen de la pantalla.
 6. `supabase/analisis_detalle.sql` — día de la semana y hora de salida
 7. `supabase/personal_semana.sql` — personal por semana (Captura solo muestra a quien DH cargó esa semana)
 8. `supabase/analisis_rapido.sql` — el Análisis en una sola llamada (rápido)
+
+9. `supabase/edicion.sql` — bloqueo de captura por operador
+
+Para actualizar una instalación existente con personal semanal, ejecutar únicamente `supabase/edicion.sql`, que incluye el ajuste de registro. Ejecutar el archivo completo de roles requiere volver a aplicar `personal_semana.sql`, que redefine `generar_semana`. Revisar los PMO existentes en Usuarios.
+
+En Captura, Editar reserva al operador en todos los días hasta pulsar Terminar, cambiar de operador o día, o dejar de renovar la reserva. Caduca 90 segundos después de la última renovación. La copia del día anterior omite filas reservadas o modificadas.
+
+En Descargar, DH y PMO pueden elegir Semana especial y marcar fechas del calendario, incluso de otra semana. Solo afecta al archivo generado. El calendario, la hora de cierre y el personal de cada semana permanecen iguales.
 
 Todos son idempotentes (se pueden volver a correr). Auth/correo: ver `PASOS.md`.
 

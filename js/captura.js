@@ -34,10 +34,75 @@ async function vistaCaptura(el) {
     </div>
     <datalist id="dl-fr">${fracs.map(f => `<option value="${esc(f.nombre)}">`).join('')}</datalist>
     <datalist id="dl-rs">${resis.map(f => `<option value="${esc(f.nombre)}">`).join('')}</datalist>
+    <p id="c-aviso" class="hint" hidden>Bloqueo simultáneo pendiente de activar en Supabase. Coordinen la captura por operador.</p>
     <p id="c-candado" class="candado" hidden></p>
     <div class="tabla-wrap"><table class="grid" id="c-tabla"></table></div>`;
 
-  const $ = id => document.getElementById(id);
+  const $ = id => el.querySelector('#' + id);
+  const tabla = $('c-tabla');
+  let edicion = null, ocupado = false, carga = 0;
+  // Durante la transición solo la base anterior carece de llave_edicion.
+  const llave = () => st.conReservas ? { llave_edicion: edicion.llave } : {};
+  const reserva = (e, accion) => !st.conReservas ? { data: true } : supabaseClient.rpc('editar_operador', {
+    p_empleado: e.empleado, p_llave: e.llave, p_accion: accion
+  });
+  async function terminar() {
+    const e = edicion;
+    if (!e) return;
+    edicion = null;
+    clearInterval(e.timer);
+    pintarTabla();
+    const { error } = await reserva(e, 'soltar');
+    if (error && tabla.isConnected) toast('La reserva se liberará automáticamente.', 'err');
+  }
+  function actualizarActividad() { if (edicion) edicion.ultimo = Date.now(); }
+  tabla.addEventListener('input', actualizarActividad);
+  tabla.addEventListener('focusin', actualizarActividad);
+  tabla.addEventListener('click', async ev => {
+    const boton = ev.target.closest('[data-editar]');
+    if (!boton || ocupado || bloqueado()) return;
+    const r = st.filas.find(x => x.id === Number(boton.closest('tr').dataset.id));
+    ocupado = true;
+    try {
+      clearTimeout(guardar._t);
+      const cerrar = edicion?.id === r.id;
+      await terminar();
+      if (cerrar) return estado('Edición terminada');
+      const e = { empleado: r.no_empleado, id: r.id, llave: crypto.randomUUID(), ultimo: Date.now() };
+      const toma = await reserva(e, 'tomar');
+      if (toma.error) throw toma.error;
+      const { data, error } = await supabaseClient.from('registros').select('*, operadores(nombre)').eq('id', r.id).single();
+      if (error || !tabla.isConnected) {
+        if (toma.data) await reserva(e, 'soltar');
+        if (error) throw error;
+        return;
+      }
+      Object.assign(r, data);
+      if (!toma.data) {
+        pintarTabla();
+        return estado('Otra persona está editando a este operador. Intenta más tarde.', 'err');
+      }
+      edicion = e;
+      e.timer = setInterval(async () => {
+        if (ocupado || e.renovando || edicion !== e) return;
+        if (!tabla.isConnected || Date.now() - e.ultimo >= 90000) {
+          await terminar();
+          if (tabla.isConnected) estado('Edición cerrada por inactividad.');
+          return;
+        }
+        e.renovando = true;
+        const res = await reserva(e, 'renovar');
+        e.renovando = false;
+        if (edicion === e && !ocupado && (!res.data || res.error)) {
+          await terminar();
+          estado('Se perdió la reserva. Vuelve a editar.', 'err');
+        }
+      }, 25000);
+      pintarTabla();
+      estado('Editando a ' + r.operadores?.nombre + '. Pulsa Terminar al salir.');
+    } catch (err) { estado(err.message, 'err'); }
+    finally { ocupado = false; }
+  });
   const estado = (t, cls = '') => { $('c-estado').textContent = t; $('c-estado').className = 'estado ' + cls; };
 
   // Candado (lo aplica la base; aquí solo se avisa y se bloquean los campos): Obra no captura días que
@@ -57,16 +122,19 @@ async function vistaCaptura(el) {
     $('c-dias').innerHTML = mapa.get(st.semana).map(f =>
       `<button class="dia${f === st.fecha ? ' on' : ''}${fest.has(f) ? ' fest' : ''}${bloqueo(f) === 'futuro' ? ' futuro' : ''}" data-f="${f}" title="${esc(fest.get(f) || '')}">
          ${diaSemana(f)} ${fmtCorta(f)}${fest.has(f) ? ' ★' : ''}</button>`).join('');
-    $('c-dias').querySelectorAll('.dia').forEach(b => b.onclick = () => { st.fecha = b.dataset.f; pintarDias(); cargarDia(); });
+    $('c-dias').querySelectorAll('.dia').forEach(b => b.onclick = () => { if (ocupado) return; terminar(); st.fecha = b.dataset.f; pintarDias(); cargarDia(); });
   }
 
   async function cargarSemana() {
+    const turno = ++carga;
+    tabla.innerHTML = ''; $('c-dias').innerHTML = ''; $('c-copiar').disabled = true;
     estado('Preparando semana…');
     const { error } = await supabaseClient.rpc('generar_semana', { p_semana: st.semana });
     if (error) { estado(''); toast('Error al preparar la semana: ' + error.message, 'err'); return; }
     const fechas = mapa.get(st.semana);
     const { count } = await supabaseClient.from('operadores_semana').select('*', { count: 'exact', head: true })
       .eq('semana', semanaVidusa(fechas[0]));
+    if (turno !== carga) return;
     st.sinPersonal = !count;
     const hoy = hoyIso();
     st.fecha = fechas.includes(hoy) ? hoy : fechas.filter(f => f <= hoy).pop() || fechas[0];
@@ -74,10 +142,16 @@ async function vistaCaptura(el) {
   }
 
   async function cargarDia() {
+    const turno = ++carga, fecha = st.fecha;
+    tabla.innerHTML = ''; $('c-copiar').disabled = true;
     estado('Cargando…');
     try {
-      st.filas = await leerTodo(() => supabaseClient.from('registros')
-        .select('*, operadores(nombre)').eq('fecha', st.fecha).order('no_empleado'));
+      const filas = await leerTodo(() => supabaseClient.from('registros')
+        .select('*, operadores(nombre)').eq('fecha', fecha).order('no_empleado'));
+      if (turno !== carga) return;
+      st.filas = filas;
+      st.conReservas = !filas.length || 'llave_edicion' in filas[0];
+      $('c-aviso').hidden = st.conReservas;
     } catch (e) { estado(''); toast('Error: ' + e.message, 'err'); return; }
     st.filas.sort(porFraccionamiento);
     estado(''); pintarCandado(); pintarTabla();
@@ -105,7 +179,7 @@ async function vistaCaptura(el) {
     const ids = data.filter(x => { const v = (x[c] || '').trim(); return v === '' || v === ant; })
       .filter(x => (x[c] || null) !== valor).map(x => x.id);
     if (!ids.length) return;
-    const { error: e2 } = await supabaseClient.from('registros').update({ [c]: valor }).in('id', ids);
+    const { error: e2 } = await supabaseClient.from('registros').update({ [c]: valor, ...llave() }).in('id', ids);
     if (e2) return toast('No se replicó a los días siguientes: ' + e2.message, 'err');
     toast(`${c === 'residente' ? 'Residente' : 'Fraccionamiento'} aplicado también a ${ids.length} día${ids.length > 1 ? 's' : ''} siguiente${ids.length > 1 ? 's' : ''} de la semana.`);
   }
@@ -114,10 +188,10 @@ async function vistaCaptura(el) {
   const horasTxt = n => (n == null ? '—' : r2(Number(n)).toFixed(2));
 
   function filaHtml(r) {
-    const lock = bloqueado(), ver = r.asistencia === 'Si' && !lock, dis = lock ? ' disabled' : '';
+    const lock = bloqueado() || edicion?.id !== r.id, ver = r.asistencia === 'Si' && !lock, dis = lock ? ' disabled' : '';
     const t = c => `<td><input type="time" data-c="${c}" value="${hhmm(r[c])}"${ver ? '' : ' disabled'}></td>`;
     return `<tr data-id="${r.id}" class="a-${esc(r.asistencia || 'vacio')}">
-      <td class="num">${r.no_empleado}</td>
+      <td class="num">${r.no_empleado} ${bloqueado() ? '' : `<button data-editar>${lock ? 'Editar' : 'Terminar'}</button>`}</td>
       <td class="nom">${esc(r.operadores?.nombre)}</td>
       <td><input list="dl-fr" data-c="fraccionamientos" value="${esc(r.fraccionamientos)}"${dis}></td>
       <td><input list="dl-rs" data-c="residente" value="${esc(r.residente)}"${dis}></td>
@@ -131,7 +205,7 @@ async function vistaCaptura(el) {
 
   function pintarTabla() {
     const q = st.buscar.toLowerCase();
-    const vis = st.filas.filter(r =>
+    const vis = st.filas.filter(r => r.id === edicion?.id ||
       (!q || String(r.no_empleado).includes(q) || (r.operadores?.nombre || '').toLowerCase().includes(q)) &&
       (!st.soloPend || !r.asistencia));
     const cap = st.filas.filter(r => r.asistencia).length;
@@ -150,17 +224,23 @@ async function vistaCaptura(el) {
   async function guardar(tr, patch) {
     const id = Number(tr.dataset.id);
     const r = st.filas.find(x => x.id === id);
-    estado('Guardando…');
-    const { data, error } = await supabaseClient.from('registros').update(patch).eq('id', id)
-      .select('*, operadores(nombre)').single();
-    if (error) { estado('Error al guardar', 'err'); toast('No se guardó: ' + error.message, 'err'); tr.outerHTML = filaHtml(r); return; }
-    const antes = { fraccionamientos: r.fraccionamientos, residente: r.residente };
-    Object.assign(r, data);
-    for (const c of ['fraccionamientos', 'residente'])
-      if (c in patch && (antes[c] || null) !== (r[c] || null)) replicarSemana(r, c, antes[c], r[c] || null);
-    tr.outerHTML = filaHtml(r);
-    $('c-info').textContent = `${st.filas.filter(x => x.asistencia).length} de ${st.filas.length} capturados`;
-    estado('Guardado ✓', 'ok'); clearTimeout(guardar._t); guardar._t = setTimeout(() => estado(''), 1500);
+    if (ocupado || edicion?.id !== id) return;
+    ocupado = true;
+    tr.querySelectorAll('input,select').forEach(c => c.disabled = true);
+    clearTimeout(guardar._t);
+    try {
+      estado('Guardando…');
+      const { data, error } = await supabaseClient.from('registros').update({ ...patch, ...llave() }).eq('id', id).eq('actualizado_en', r.actualizado_en)
+        .select('*, operadores(nombre)').single();
+      if (error) { estado('Error al guardar', 'err'); toast('No se guardó: ' + error.message, 'err'); await terminar(); return; }
+      const antes = { fraccionamientos: r.fraccionamientos, residente: r.residente };
+      Object.assign(r, data);
+      for (const c of ['fraccionamientos', 'residente'])
+        if (c in patch && (antes[c] || null) !== (r[c] || null)) await replicarSemana(r, c, antes[c], r[c] || null);
+      if (tr.isConnected) tr.outerHTML = filaHtml(r); else pintarTabla();
+      $('c-info').textContent = `${st.filas.filter(x => x.asistencia).length} de ${st.filas.length} capturados`;
+      estado('Guardado ✓', 'ok'); clearTimeout(guardar._t); guardar._t = setTimeout(() => estado(''), 1500);
+    } finally { ocupado = false; }
   }
 
   $('c-tabla').addEventListener('change', e => {
@@ -175,31 +255,47 @@ async function vistaCaptura(el) {
     guardar(tr, patch);
   });
 
-  $('c-sem').onchange = e => { st.semana = e.target.value; cargarSemana(); };
+  $('c-sem').onchange = e => { if (ocupado) { e.target.value = st.semana; return; } terminar(); st.semana = e.target.value; cargarSemana(); };
   $('c-buscar').oninput = e => { st.buscar = e.target.value.trim(); pintarTabla(); };
   $('c-pend').onchange = e => { st.soloPend = e.target.checked; pintarTabla(); };
 
   $('c-copiar').onclick = async () => {
+    if (ocupado) return;
+    if (edicion) return toast('Termina la edición antes de copiar.', 'err');
     const pend = st.filas.filter(r => !r.asistencia);
     if (!pend.length) return toast('Todos ya tienen asistencia capturada.');
     const prev = sumaDias(st.fecha, -1);
     if (!confirm(`Copiar fraccionamiento, residente, asistencia y horario del ${fmtLarga(prev)} a los ${pend.length} operadores sin capturar de hoy?`)) return;
     await conBoton($('c-copiar'), 'Copiando…', async () => {
-      let anteriores;
-      try { anteriores = await leerTodo(() => supabaseClient.from('registros').select('*').eq('fecha', prev)); }
-      catch (e) { return toast('Error: ' + e.message, 'err'); }
-      const porEmp = new Map(anteriores.map(a => [a.no_empleado, a]));
-      const filas = pend.map(r => porEmp.get(r.no_empleado)).filter(a => a && a.asistencia).map(a => ({
-        no_empleado: a.no_empleado, fecha: st.fecha, fraccionamientos: a.fraccionamientos, residente: a.residente,
-        asistencia: a.asistencia, proveedor: a.proveedor,
-        ini_man: a.ini_man, fin_man: a.fin_man, ini_tar: a.ini_tar, fin_tar: a.fin_tar,
-      }));
-      if (!filas.length) return toast('El día anterior no tiene datos capturados para copiar.');
-      for (let i = 0; i < filas.length; i += 200) {
-        const { error } = await supabaseClient.from('registros').upsert(filas.slice(i, i + 200), { onConflict: 'no_empleado,fecha' });
+      ocupado = true;
+      try {
+        if (!st.conReservas) {
+          const anteriores = await leerTodo(() => supabaseClient.from('registros').select('*').eq('fecha', prev));
+          const porEmp = new Map(anteriores.filter(a => a.asistencia).map(a => [a.no_empleado, a]));
+          let copiados = 0;
+          for (const r of pend) {
+            const a = porEmp.get(r.no_empleado);
+            if (!a) continue;
+            const campos = ['residente','fraccionamientos','asistencia','proveedor', ...CAMPOS_TIEMPO];
+            const { data, error } = await supabaseClient.from('registros')
+              .update(Object.fromEntries(campos.map(c => [c, a[c]])))
+              .eq('id', r.id).eq('actualizado_en', r.actualizado_en).is('asistencia', null).select('id');
+            if (error) throw error;
+            copiados += data.length;
+          }
+          toast(`Copiados ${copiados} operadores.`);
+          return await cargarDia();
+        }
+        const { data, error } = await supabaseClient.rpc('copiar_anterior', {
+          p_fecha: st.fecha, p_filas: pend.map(({ id, actualizado_en }) => ({ id, actualizado_en }))
+        });
         if (error) return toast('Error al copiar: ' + error.message, 'err');
-      }
-      toast(`Copiados ${filas.length} operadores.`); await cargarDia();
+        toast(`Copiados ${data} de ${pend.length}. Se omiten operadores en edición, modificados o sin datos anteriores.`);
+        await cargarDia();
+      } catch (err) {
+        toast('Error al copiar: ' + err.message, 'err');
+        await cargarDia();
+      } finally { ocupado = false; }
     });
   };
 
